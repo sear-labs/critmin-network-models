@@ -35,6 +35,8 @@ Hooks (all off by default):
                        with at least what it started with (STOCKPILE: options, defaults)
   * tariffs            ad valorem, by arc and stage or good, on the traded good's embedded value
   * quad_cost, cost_curve, demand_curve, pools   rising costs, stepped supply and demand curves, shared capacity
+combine() (0.18.0) makes several networks one model, sharing goods and processes by name (see its docstring);
+critmin_net.examples.byproduct() shows a minor metal taken from a host outside the network.
 params also take: ship_value_share (trade cost as a share of the goods' value, the same at every stage; default
 SHIP_VALUE_SHARE), no_transship (rules of origin: a region exports only what it makes; True: every year, a year: from
 that year on), shortage_mult (unmet final demand at the network's short_stages, at that multiple of China's cost of
@@ -197,10 +199,10 @@ def check_net(net):
     """A network's sets describe one connected network (see _check_sets). Raises ValueError."""
     goods = set(net["goods"])
     unmade = ({eol for eol, _ in net.get("life", {}).values()} | {g for g in goods if g[0] in net.get("scrap", {}).values()}
-              | set(net.get("base", {})))
-    if {output(p) for p in net["processes"]} | unmade != goods:
-        raise ValueError("a good no process makes (and nothing retires, is scrapped into or is bought), or a process "
-                         "making no good")
+              | set(net.get("base", {})) | {g for outs in net.get("coproducts", {}).values() for g in outs})
+    if {output(p) for p in net["processes"]} | unmade != goods:     # 0.18.0: a co-product alone is a source
+        raise ValueError("a good no process makes (and nothing retires, is scrapped into, is bought or comes as a "
+                         "co-product), or a process making no good")
     for q, (eol, spec) in net.get("life", {}).items():
         if q not in net["processes"] or eol not in goods:
             raise ValueError(f"life: {q!r} is not a process or {eol!r} not a good")
@@ -884,3 +886,230 @@ def zoom(goods, params=None, net=None, caps=True, env=None, **kw):
             z["base"][g]["cap"] = info["cap"][g]
     return z, info
 
+
+
+# ---- combine (0.18.0): several networks as one model, sharing goods by name
+
+_ABSENT = object()                                 # a setting a network does not give (distinct from any value)
+NET_WHOLE = dict(init_active=_ABSENT, max_new_units=_ABSENT, collect=1.0, lumpy=True)   # one value for the model
+PARAMS_WHOLE = ("ship_value_share", "shortage_mult", "discount", "discount_base", "capacity_rule", "no_transship",
+                "observed_to", "build_every", "alpha", "import_coef", "region_share")
+NET_BY_ITEM = ("mineral_of", "base", "history", "life", "reserves", "route_caps", "route_share", "units",
+               "short_gwh", "credit")          # keyed by a good, process or node: union, a shared key must agree
+NET_BY_STAGE = ("max_cap", "init_capacity", "scrap")   # keyed by a stage: the same in every network with the stage
+NET_STAGE_SETS = ("short_stages", "value_alone", "no_trade")
+OPTS_LISTS = ("cost_curve", "quad_cost", "pools")
+OPTS_BY_ITEM = ("route_share", "demand_curve", "base", "life", "reserves")
+
+
+def _merge_order(lists, what):
+    """One order holding every list's items, each list's in its own order; raises if two lists disagree."""
+    out = []
+    for L in lists:
+        for i, s in enumerate(L):
+            if s in out:
+                continue
+            before = [out.index(t) for t in L[:i] if t in out]
+            after = [out.index(t) for t in L[i + 1:] if t in out]
+            out.insert(max(before) + 1 if before else (min(after) if after else len(out)), s)
+    for L in lists:
+        idx = [out.index(s) for s in L]
+        if idx != sorted(idx):
+            raise ValueError(f"combine: the networks order their {what} differently ({L!r} against {out!r})")
+    return out
+
+
+def _union(name, dicts, merge=None):
+    """Union of dicts; a key in two of them must have equal values (or merge them, if merge is given)."""
+    out = {}
+    for d in dicts:
+        for k, v in d.items():
+            if k in out and out[k] != v:
+                if merge is None:
+                    raise ValueError(f"combine: {name}[{k!r}] differs between the networks ({out[k]!r} against {v!r})")
+                v = merge(k, out[k], v)
+            out[k] = v
+    return out
+
+
+def _by_stage(name, parts_stages, dicts, stage_of):
+    """Settings keyed by a stage (or by keys whose stage is stage_of(key)) apply to every process at that stage, so
+    every network that has a stage must give it the same settings; a stage only one network has keeps its own."""
+    out = {}
+    for s in {stage_of(k) for d in dicts for k in d}:
+        seen = [{k: v for k, v in d.items() if stage_of(k) == s} for d, st in zip(dicts, parts_stages) if s in st]
+        if any(x != seen[0] for x in seen):
+            raise ValueError(f"combine: {name} for stage {s!r} differs between the networks that have it ({seen!r}); "
+                             "a stage-wide setting applies to every network's processes there, so give it in each "
+                             "or name the stages apart")
+        out.update(seen[0] if seen else {k: v for d in dicts for k, v in d.items() if stage_of(k) == s})
+    return out
+
+
+def _whole(name, values):
+    vals = [v for v in values]
+    if any(v != vals[0] for v in vals):
+        shown = ["(not given)" if v is _ABSENT else v for v in vals]
+        raise ValueError(f"combine: {name} must be the same in every network (one model), got {shown!r}")
+    return vals[0]
+
+
+def combine(parts, demand="sum"):
+    """Several networks as one model: [(net, params) or (net, params, build options), ...] -> (net, params, options).
+
+    Goods with the same (stage, name) become one good, so networks that use it compete for it (EV motors and wind
+    turbines for the same magnets); processes with the same key become one process (a host refinery shared by two
+    byproducts). Pass the result to build() or solve() as `net`, `params` and **options. The rules:
+      * years and regions must be the same; whole-model settings (NET_WHOLE, PARAMS_WHOLE: discounting, trade-cost
+        share, shortage multiple, rules of origin, region multipliers) must be identical, a missing one counting as
+        its own value;
+      * stages, their goods and the processes merge in an order consistent with every network's (a contradiction
+        raises);
+      * anything keyed by a good, process or node is united, and a key two networks share must agree: recipes,
+        costs, capacities, lifetimes, reserves, base prices, routes' shares, cost curves. A shared process's
+        co-products are united good by good (each network may take a different one from the same host);
+      * settings keyed by a stage (plant size, starting capacity, lead times, losses, stage-wide tariffs and limits,
+        cost multipliers, build lives, the stockpile's stages, and whether a stage is a short, no-trade or
+        value-alone stage) apply to every process at that stage. A stage two networks share must have the same
+        settings in both, or it raises: name the stages apart unless they really are one stage;
+      * final demand on a shared good, and extra_demand, add up (demand="sum": each network's uses want the good).
+        demand="same": the networks carry the same demand (a base material's other uses, say), which must agree
+        where both give it, and is counted once;
+      * a key combine() does not know raises, so a setting added later is merged on purpose or not at all.
+    Nothing is solved; the inputs are not changed. With no goods in common the combined model's optimum is the sum
+    of the networks' optima, plan for plan (tests/test_combine.py).
+    """
+    import copy
+    if demand not in ("sum", "same"):
+        raise ValueError("combine: demand is 'sum' or 'same'")
+    parts = [tuple(copy.deepcopy(p)) for p in parts]
+    if len(parts) < 2:
+        raise ValueError("combine: give two or more networks")
+    nets = [p[0] for p in parts]
+    prms = [p[1] for p in parts]
+    opts = [p[2] if len(p) > 2 and p[2] is not None else {} for p in parts]
+    known = ({"minerals", "stages", "goods", "processes", "recipe", "out_t", "years", "cost", "demand", "lead",
+              "losses", "coproducts", "dispose", "trade_only"} | set(NET_WHOLE) | set(NET_BY_ITEM) | set(NET_BY_STAGE)
+             | set(NET_STAGE_SETS))
+    for i, n in enumerate(nets):
+        check_net(n)
+        if set(n) - known:
+            raise ValueError(f"combine: network {i} has keys combine() does not merge: {sorted(set(n) - known)}")
+    p_known = {"regions", "init_cap", "cap_max", "alpha_stage", "build_life"} | set(PARAMS_WHOLE)
+    o_known = {"limits", "stockpile", "losses", "lead", "extra_demand", "tariffs"} | set(OPTS_LISTS) | set(OPTS_BY_ITEM)
+    for i, (p, o) in enumerate(zip(prms, opts)):
+        if set(p) - p_known:
+            raise ValueError(f"combine: network {i}'s params have keys combine() does not merge: {sorted(set(p) - p_known)}")
+        if set(o) - o_known:
+            raise ValueError(f"combine: network {i}'s build options have keys combine() does not merge: {sorted(set(o) - o_known)}")
+    if any(n["years"] != nets[0]["years"] for n in nets):
+        raise ValueError("combine: the networks' years differ")
+    if any(list(p["regions"]) != list(prms[0]["regions"]) for p in prms):
+        raise ValueError("combine: the networks' regions differ")
+    st = [set(n["stages"]) for n in nets]
+    def is_stage(k):
+        return isinstance(k, str)
+
+    net = {}
+    net["stages"] = _merge_order([n["stages"] for n in nets], "stages")
+    net["out_t"] = {s: _merge_order([n["out_t"][s] for n in nets if s in n["out_t"]], f"goods at stage {s!r}")
+                    for s in net["stages"]}
+    net["goods"] = [(s, b) for s in net["stages"] for b in net["out_t"][s]]
+    net["processes"] = _merge_order([n["processes"] for n in nets], "processes")
+    net["recipe"] = _union("recipe", [n["recipe"] for n in nets])
+    net["years"] = list(nets[0]["years"])
+    for k, default in NET_WHOLE.items():
+        v = _whole(k, [n.get(k, default) for n in nets])
+        if v is not _ABSENT and (k in ("init_active", "max_new_units") or any(k in n for n in nets)):
+            net[k] = v
+    for k in NET_BY_ITEM:
+        if any(k in n for n in nets):
+            net[k] = _union(k, [n.get(k, {}) for n in nets])
+    net["minerals"] = _merge_order([n["minerals"] for n in nets], "minerals")
+    for k in NET_BY_STAGE:
+        if any(k in n for n in nets):
+            net[k] = _by_stage(k, st, [n.get(k, {}) for n in nets], lambda s: s)
+    for k in NET_STAGE_SETS:
+        if any(k in n for n in nets):
+            flags = _by_stage(k, st, [{s: s in n.get(k, ()) for s in n["stages"]} for n in nets], lambda s: s)
+            net[k] = tuple(s for s in net["stages"] if flags.get(s))
+    net["cost"] = {s: tuple(_union(f"cost[{s!r}][{j}]", [n["cost"][s][j] for n in nets if s in n["cost"]])
+                            for j in range(3)) for s in net["stages"]}
+
+    def stage_part(k):                             # lead and losses: stage keys are stage-wide, the rest per item
+        return {kk: v for kk, v in k.items() if is_stage(kk)}, {kk: v for kk, v in k.items() if not is_stage(kk)}
+    for k in ("lead", "losses"):
+        if any(k in n for n in nets):
+            split = [stage_part(n.get(k, {})) for n in nets]
+            net[k] = {**_by_stage(k, st, [a for a, _ in split], lambda s: s), **_union(k, [b for _, b in split])}
+    if any("coproducts" in n for n in nets):
+        net["coproducts"] = _union("coproducts", [n.get("coproducts", {}) for n in nets],
+                                   merge=lambda q, a, b: _union(f"coproducts[{q!r}]", [a, b]))
+    for k in ("dispose", "trade_only"):
+        if any(k in n for n in nets):
+            merged = _merge_order([list(n.get(k, ())) for n in nets], k) if k == "dispose" else \
+                sorted({q for n in nets for q in n.get(k, ())})
+            net[k] = merged
+    net["demand"] = {}
+    for n in nets:
+        for key, v in n["demand"].items():
+            if key in net["demand"]:
+                if demand == "same":
+                    if net["demand"][key] != v:
+                        raise ValueError(f"combine: demand[{key!r}] differs between the networks (demand='same')")
+                    continue
+                v = net["demand"][key] + v
+            net["demand"][key] = v
+    check_net(net)
+
+    prm = {"regions": list(prms[0]["regions"])}
+    for k in PARAMS_WHOLE:
+        v = _whole(k, [p.get(k, _ABSENT) for p in prms])
+        if v is not _ABSENT:
+            prm[k] = v
+    for k in ("init_cap", "cap_max"):
+        if any(k in p for p in prms):
+            prm[k] = _union(k, [p.get(k, {}) for p in prms])
+    for k in ("alpha_stage", "build_life"):
+        if any(k in p for p in prms):
+            prm[k] = _by_stage(k, st, [p.get(k, {}) for p in prms], lambda s: s)
+
+    opt = {}
+    for k in OPTS_LISTS:                           # a shared process's terms appear once
+        if any(k in o for o in opts):
+            seen, out = set(), []
+            for o in opts:
+                for item in o.get(k, ()):
+                    if repr(item) not in seen:
+                        seen.add(repr(item)); out.append(item)
+            if k == "cost_curve":
+                _union("cost_curve", [{(tuple(nodes), y): blocks} for nodes, y, blocks in out])
+            opt[k] = out
+    for k in OPTS_BY_ITEM:
+        if any(k in o for o in opts):
+            opt[k] = _union(k, [o.get(k, {}) for o in opts])
+    for k in ("lead", "losses"):
+        if any(k in o for o in opts):
+            split = [stage_part(o.get(k, {})) for o in opts]
+            opt[k] = {**_by_stage(k, st, [a for a, _ in split], lambda s: s), **_union(k, [b for _, b in split])}
+    if any("limits" in o for o in opts):           # (stage, region): a ceiling on the whole stage's output there
+        opt["limits"] = _by_stage("limits", st, [o.get("limits", {}) for o in opts], lambda k: k[0])
+    if any("tariffs" in o for o in opts):          # (stage, exporter, importer) is stage-wide; with a good, per item
+        sw = [{k: v for k, v in o.get("tariffs", {}).items() if len(k) == 3} for o in opts]
+        gd = [{k: v for k, v in o.get("tariffs", {}).items() if len(k) == 4} for o in opts]
+        opt["tariffs"] = {**_by_stage("tariffs", st, sw, lambda k: k[0]), **_union("tariffs", gd)}
+    if any("extra_demand" in o for o in opts):
+        xd = {}
+        for o in opts:
+            for key, v in o.get("extra_demand", {}).items():
+                xd[key] = xd[key] + v if key in xd else v
+        opt["extra_demand"] = xd
+    if any(o.get("stockpile") is not None for o in opts):
+        sps = [o.get("stockpile") for o in opts]
+        rest = [{k: v for k, v in sp.items() if k != "stages"} for sp in sps if sp is not None]
+        _whole("stockpile (its options other than stages)", rest)
+        held = [set(n["stages"] if sp.get("stages") is None else sp["stages"]) if sp is not None else set()
+                for n, sp in zip(nets, sps)]
+        _by_stage("stockpile stages", st, [{s: s in h for s in n["stages"]} for n, h in zip(nets, held)], lambda s: s)
+        opt["stockpile"] = {**rest[0], "stages": [s for s in net["stages"] if any(s in h for h in held)]}
+    return net, prm, opt

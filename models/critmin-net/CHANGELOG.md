@@ -3,6 +3,30 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
+## 0.18.0 (2026-12-05)
+
+The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:
+the battery model's objectives and tables are unchanged.
+
+- **`network.combine(parts, demand="sum")`**: several networks as one model, from `[(net, params, build options),
+  ...]` to `(net, params, options)` for `build()`. Goods with the same (stage, name) are one good and processes with
+  the same key one process; a shared process's co-products are united good by good. Keys by good, process or node
+  are united and must agree where shared. Settings keyed by a stage (plant size, starting capacity, lead, losses,
+  stage-wide tariffs and limits, cost multipliers, build lives, the stockpile's stages, short/no-trade/value-alone
+  stages) apply to every process at the stage, so a stage two networks share must carry them alike, or it refuses.
+  Years, regions and whole-model settings must be identical. Final demand and extra demand on a shared good add up
+  (`demand="same"`: counted once). Unknown keys are refused rather than dropped.
+- **Byproducts of hosts outside the network:** `check_net` accepts a good that only comes as a co-product (gallium in
+  Bayer liquor). `critmin_net.examples.byproduct()` is the worked pattern (host output from outside, at no cost here
+  and free to go unused; the content a co-product, not traded and valued at nothing; recovery at a cost and a yield),
+  with a `stages` argument to name its stages apart from another network's.
+- Tests (`tests/test_combine.py`, solved by the pip wheel): networks with nothing in common solve to the sum of their
+  optima, node for node; two magnet chains compete for one mine, at the hand-computed cost; demand adds or is
+  counted once; conflicts are refused; gallium is recovered only where alumina is refined, up to host output x
+  content x yield, with host output by year; germanium and indium share one zinc host once combined. Solver tests:
+  the battery network and its horizon combined with themselves solve to their own optima; the battery network plus
+  gallium solves to the two added.
+
 ## 0.17.0 (2026-11-26)
 
 - **Repository:** the prototype's folders (`models/six-stage-mineralnet/`, `archive/lithiumsc-experiments/`) are
