@@ -114,6 +114,17 @@ output. Manufacturing scrap is lost for now; with recycling it will feed black m
   got (as a cap). The zoomed network reproduces the whole one's plan: tested on a toy network and on the battery
   network zoomed on lithium. One model, studied at any scale: the prices hold for the case they came from, so check a large change
   near the cut against the whole network.
+- *Combine (0.18.0):* `combine([(net, params, options), ...])` makes several networks one model: goods with the
+  same (stage, name) become one good, so EV motors and wind turbines compete for the same magnets, and a process
+  two networks share (a host refinery) becomes one. Whatever is keyed by a good, process or node is united and must
+  agree where shared; settings keyed by a stage apply to every network's processes there, so a shared stage must
+  have them alike (or the stages are named apart); final demand on a shared good adds up (`demand="same"` counts it
+  once). Anything it cannot merge safely raises. With no goods in common the combined optimum is the sum of the
+  networks' (tested on toys and on the battery network).
+- *Byproducts of hosts outside the network (0.18.0):* gallium from alumina, germanium and indium from zinc, rhenium
+  from molybdenum. `critmin_net.examples.byproduct()` is the worked pattern: the host's output given from outside,
+  costing nothing here and free to go unused; the minor metal its co-product, not traded and valued at nothing until
+  recovered; recovery at a cost and a yield. A good that only comes as a co-product is now accepted (`check_net`).
 - Goods are valued (for trade costs and unmet demand) at their cost made new: routes fed by waste, which is
   valued at nothing, count only where a good has no other route.
 
@@ -209,6 +220,8 @@ battery network.
 - `test_smoke.py`: imports, and the inputs load and hang together. No solver.
 - `test_lifecycle.py`: the engine's mechanics on a toy network with round numbers (lifecycle, losses, lead times,
   base materials, zoom, curves, the stockpile, ...). The pip wheel's licence solves it.
+- `test_combine.py`: `combine()` and byproducts of outside hosts (`examples.byproduct()`), on toys with round
+  numbers. The pip wheel's licence solves it.
 - `test_horizon.py`: the horizon's inputs and tables.
 - `test_solver.py`: the battery network and its horizon, solved: calibration, policy, export, myopic runs.
 

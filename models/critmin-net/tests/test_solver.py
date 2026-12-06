@@ -565,3 +565,33 @@ def test_horizon_build_merges_its_options(horizon):
     assert info["params"]["cap_max"][('refine', 'Li', 'Li', 'CHN')] == 1.0
     with pytest.raises(ValueError):
         H.build(gp.Model(), inputs=inp)
+
+
+# ---- combine() on the battery network (0.18.0)
+
+def _obj(N, net, params, **kw):
+    return _solve_h(N, net, params, **kw)[0].ObjVal
+
+
+def test_combine_battery_with_itself_changes_nothing():
+    """Every key the battery network and its horizon carry (cost curves, pools, route shares, tariffs, credits, the
+    stockpile, leads by region) survives combine(): a network combined with itself, its demand counted once, solves
+    to its own optimum."""
+    from critmin_net import battery as B, horizon as H, network as N
+    for mod in (B, H):
+        net, params, kw = mod.network(mod.load())[:3]
+        cnet, cparams, ckw = N.combine([(net, params, kw), (net, params, kw)], demand="same")
+        assert _obj(N, cnet, cparams, **ckw) == pytest.approx(_obj(N, net, params, **kw), rel=1e-9)
+
+
+def test_combine_battery_with_a_byproduct_adds_up():
+    """The 2023-24 battery network and gallium from alumina (examples.byproduct, its stages named apart) share no
+    goods: combined, the optimum is the two added."""
+    from critmin_net import battery as B, examples as E, network as N
+    net, params, kw, _ = B.network(B.load())
+    ga = E.byproduct("Ga", "alumina", content=0.1, host_output={"CHN": 1000.0, "ALLY": 200.0},
+                     demand={("US", y): 8.0 for y in net["years"]}, regions=params["regions"], years=net["years"],
+                     shortage_mult=params["shortage_mult"], stages=("ga_host", "ga_refine"))
+    cnet, cparams, ckw = N.combine([(net, params, kw), ga])
+    assert _obj(N, cnet, cparams, **ckw) == pytest.approx(_obj(N, net, params, **kw) + _obj(N, *ga), rel=1e-9)
+
