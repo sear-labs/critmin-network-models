@@ -3,7 +3,7 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
-## 0.18.0 (unreleased)
+## 0.18.0 (2026-12-05)
 
 The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:
 the battery model's objectives and tables are unchanged.
