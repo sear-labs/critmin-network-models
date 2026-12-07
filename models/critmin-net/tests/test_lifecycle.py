@@ -595,14 +595,26 @@ STOCK = {"regions": "all", "stages": ["refine"]}
 
 def test_stockpile_bridges_a_cut_it_sees_coming():
     """With refining shut in 2025 and no unmet demand allowed, the toy is infeasible unless refined lithium is
-    stocked in 2024 and drawn in 2025. Its holding cost is hold_share x the good's value (2.0: mine and refinery)."""
+    stocked in 2024 and drawn in 2025. The toy is undiscounted, so holding costs the stock's capital, 8% a year of the
+    good's value (2.0: mine and refinery)."""
     net, params = toy()
     assert "obj" not in N.solve(params, net=net, limits=CUT)
     r = N.solve(params, net=net, limits=CUT, stockpile=STOCK)
     held = {k: v for k, v in r["stock"].items() if k[:2] == ('refine', 'Li')}
     assert sum(v for k, v in held.items() if k[3] == 2024) > 0, "nothing stocked ahead of the cut"
     assert sum(v for k, v in held.items() if k[3] == 2025) < sum(v for k, v in held.items() if k[3] == 2024)
-    assert r["hold_cost"] == pytest.approx(0.10 * 2.0 * sum(r["stock"].values()), rel=1e-6)
+    assert r["hold_cost"] == pytest.approx(N.STOCK_CAPITAL_RATE * 2.0 * sum(r["stock"].values()), rel=1e-6)
+
+
+def test_a_discounted_stockpile_pays_its_capital_through_the_discount():
+    """0.19.0: discounted, the default holding share is nil, since refining a year early already costs (1 + rate) times
+    as much; the stock still bridges the cut, and it costs what making the good a year early costs."""
+    net, params = toy()
+    params = dict(params, discount=0.08)
+    r = N.solve(params, net=net, limits=CUT, stockpile=STOCK)
+    assert sum(r["stock"].values()) > 0 and r["hold_cost"] == pytest.approx(0.0, abs=1e-9)
+    paid = N.solve(params, net=net, limits=CUT, stockpile=dict(STOCK, hold_share=0.05))
+    assert paid["hold_cost"] > 0 and paid["obj"] > r["obj"]
 
 
 def test_stockpile_not_held_without_a_reason():

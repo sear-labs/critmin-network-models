@@ -46,7 +46,7 @@ Still to do:
 - real costs (*sourced in 0.8.0, `data/battery_costs/`; PRELIMINARY: several are price spreads or single projects*);
 - calibration to the observed regional shares (*0.9.0, `battery.calibrate()`, 2023-2024; over the horizon, where
   production goes after 2024 is the model's decision (Jones, 2026-11-23)*);
-- cobalt as a co-product of copper and nickel mining (*0.12.0: of nickel; the DRC's copper-cobalt mines primary*);
+- cobalt as a co-product of copper and nickel mining (*0.12.0: of nickel; the DRC's copper-cobalt mines primary; 0.19.0: `co_from_cu` ties the DRC's cobalt to its copper, off; it does not bind with copper held at 2024*);
 - recycling capacity by region (*0.12.0: hydromet capacity and builds; shredding open but costed; 0.13.0: yards,
   second life on a curve, pyromet+ built but off until costed*);
 - chemistry choice as bounded route shares (*0.12.0: within a band of IEA's mix by region*);
