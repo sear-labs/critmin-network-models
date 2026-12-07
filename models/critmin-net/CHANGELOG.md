@@ -14,8 +14,18 @@ version and says why here.
   generators) and `lifetimes.csv`, every row sourced and checked (IRENA/IEA-PVPS 2016 for PV, NREL ATB 2025, Rand et al.
   2026 for observed wind decommissioning, NREL and PNNL for storage, EIA for coal); gas, nuclear, hydro and the small
   classes are proxies or placeholders and say so. Not modelled: wind's partial repowering, and economic retirement of
-  thermal plants (the CEM's). Transformers: the stock-turnover code is in (`transformers()`, held back until its
-  parameters are sourced; its tests skip until then). No existing model or baseline changes.
+  thermal plants (the CEM's). No existing model or baseline changes.
+- **Transformers (estimated), `retire.transformers()`.** Stock turnover for three classes: distribution transformers
+  (ERCOT's 12.84 M customers, EIA-861 2025, shared to counties by population and grown with the Texas Demographic
+  Center's projection, over 2.34 customers per transformer), step-up and main power transformers at the fleet's
+  plants, and pad-mounts at wind, solar and storage sites. Each fails by its own Weibull and is replaced; plant
+  transformers go when the plant retires. Parameters in `data/texas_fleet/transformers.csv` and lifetimes in
+  `lifetimes.csv`, each with its source or marked ours, derived or proxy (NREL 2024 and 2026 transformer demand
+  studies, DOE's 2024 efficiency rule, DOE's 2014 and 2024 large power transformer reports, CIGRE data, SMA
+  datasheets). Checks, not targets: the installed base comes out younger than NREL's estimate (5-16% of distribution
+  units over 33 years against about 55%), and replacements run faster than NREL's 2.5-3%/yr of stock including
+  growth, both saying distribution transformers outlive DOE's 32-year mean. Transmission substation transformers are
+  not counted (no public Texas count).
 
 ## 0.18.0 (2026-12-05)
 
