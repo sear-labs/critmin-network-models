@@ -1,0 +1,5 @@
+year,lfp_share,basis,source,url,location,note
+2015,0.10,published,"Wood Mackenzie press release, 17 Aug 2020",https://www.woodmac.com/press-releases/lfp-to-overtake-nmc-as-dominant-stationary-storage-chemistry-by-2030/,press release text,"global stationary storage; LFP 10% in 2015. Earlier years held at this share"
+2020,0.40,ours,"IEA, Global Energy Review 2026, Technology: Battery storage",https://www.iea.org/reports/global-energy-review-2026/technology-battery-storage,page text,"global; LFP 'well below 50%' of deployments five years before 2025; 0.40 is our reading of that"
+2023,0.80,published,"IEA (2024), Batteries and Secure Energy Transitions, Executive summary",https://iea.org/reports/batteries-and-secure-energy-transitions/executive-summary,executive summary,global; LFP 80% of new battery storage in 2023
+2025,0.90,published,"IEA, Global Energy Review 2026, Technology: Battery storage",https://www.iea.org/reports/global-energy-review-2026/technology-battery-storage,page text,"global; LFP about 90% of deployments in 2025. Later years held at this share"

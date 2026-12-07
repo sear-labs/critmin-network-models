@@ -24,8 +24,48 @@ version and says why here.
   studies, DOE's 2024 efficiency rule, DOE's 2014 and 2024 large power transformer reports, CIGRE data, SMA
   datasheets). Checks, not targets: the installed base comes out younger than NREL's estimate (5-16% of distribution
   units over 33 years against about 55%), and replacements run faster than NREL's 2.5-3%/yr of stock including
-  growth, both saying distribution transformers outlive DOE's 32-year mean. Transmission substation transformers are
-  not counted (no public Texas count).
+  growth, both saying distribution transformers outlive DOE's 32-year mean.
+- **Retirement records in place of proxies.** Thermal, hydro and biomass lifetimes are now the capacity-weighted ages
+  at which US generators actually retired, 2002-2025 (EIA-860 2025, frozen as `eia860_2025_retired_us.csv`;
+  `retire.observed_ages()`): early, central and late at the 25th percentile, mean and 75th percentile, with the
+  Weibull shape of the same coefficient of variation. Combined cycle, which has rarely retired, takes its own
+  censored mean as early and the combustion-turbine and steam-turbine means as central and late. The four nuclear
+  units retire at their NRC licence dates (`nuclear_licences.csv`; units 2 derived, to verify), and in the late case
+  after a subsequent 20-year renewal. Two EIA-860 county names are corrected at load (`COUNTY_FIX`), leaving no
+  unassigned zone.
+- **The CEM's side.** `read_buildout` spreads a pathway step's build (yearly to 2032, then five-yearly) over the years
+  since the previous step, and reads the CEM's `h2` as `h2_storage` (its statewide hydrogen Store, MWh, the CEM's
+  15-year life). `read_cem_retirements` and `apply_cem_retirements` (`--cem-retired`) hand thermal retirement to the
+  CEM's per-unit retirements (export_supply_chain.py's `<out>_retired_units.csv`, by EIA-860 plant and generator,
+  partial retirements allowed); nuclear keeps its licence date unless retired sooner. `forecast(by_vintage=True)` adds
+  the online year to the keys.
+- **Transformer gaps closed (estimated).** Transmission substation transformers are a fourth class (`tx_substation`):
+  HIFLD's 3,317 in-service Texas substations at 69 kV and up x ERCOT's 90% share of Texas load x 2.1 transformers per
+  substation (AEP Texas's FERC Form 1, 2023), about 6,270 at 51 MVA, held constant, with the large-power-transformer
+  lifetimes. Reciprocating engines and small oil units share one step-up per 120 MVA block (SPP facilities studies)
+  rather than one each. The distribution transformers' Weibull shape is 3.08, fitted to DOE's own lifetime table (89 FR
+  29947, Table IV.20). Check, not a target: the modelled substation base averages 20-24 years against DOE's 38-40 for
+  US large power transformers, which, like the distribution checks, says transformers last longer than the central
+  case.
+- **Wind partial repowering, `retire.repowering()`.** New blades, hubs and nacelles on old towers, at ages 8-18 (LBNL
+  wind market reports), as a flow of its own and not a retirement: the plant's end of life is unchanged (Rand et al.
+  2026: the effect on lifespan is not yet known). Rates from USGS's turbine database for Texas: about 8% a year of the
+  eligible, not yet repowered capacity in 2017-2020 (early case, to 2028, tapering in 2029) and about 2.5% in 2021-2025
+  (central, to 2028); none in the late case. The credit window closes with P.L. 119-21 and IRS Notice 2025-42
+  (construction by 4 July 2026, service within four years). About 39% of the 2005-2014 vintages and 90% of 2000-2004
+  were already repowered by 2025. Central 1,180 MW in 2026-2028; early 4,250 MW.
+- **Tonnes reaching end of life, `retire.tonnes()`.** Material in what retires (plants by vintage, repowered rotors and
+  nacelles, transformers), from per-MW, per-MWh, per-MVA and per-unit intensities in
+  `data/texas_fleet/material_intensity.csv`, each row with its source and location and a low and high from the
+  sources' ranges: NREL/TP-6A20-81483 (2023), JRC EUR 30095 EN (2020) and Cooperman et al. (2021) for wind; IEA-PVPS
+  T12-33:2026 for solar, per MW DC (the fleet's DC/AC ratio, 1.30); Jasper et al. (2026) for grid batteries; ABB's
+  250 MVA EPD, IEA-PVPS Table 49 and a 25 kVA manufacturer brochure for transformers; Argonne (2010) and IEA (2021) for
+  coal, combined cycle and nuclear plants. Battery cell minerals reuse the battery network's ICCT/GREET intensities,
+  with the LFP share by vintage interpolated between global points (10% in 2015 to 90% in 2025) and NMC532 standing in
+  for NMC. Gas steam, oil and biomass plants use coal's figures (a proxy); simple-cycle turbines, engines and hydro
+  have no source yet and are left out. Central, 2026-2050: about 34 Mt, of which 22.6 Mt is concrete (mostly wind
+  foundations, often left partly in place) and 8.5 Mt steel; 0.51 Mt of blade composite; 21 kt of graphite and 1.8 kt
+  of lithium in battery cells.
 
 ## 0.18.0 (2026-12-05)
 

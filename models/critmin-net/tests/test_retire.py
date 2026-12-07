@@ -142,5 +142,121 @@ def test_transformers_follow_customers_and_plants():
     gone = RT.fleet()
     gone = gone[gone.planned_retirement_year == 2027]
     g = RT.transformers(cases=("central",), units=gone)
-    g = g[g.cls != "tx_distribution"].groupby("year").in_service_n.sum()
+    g = g[g.cls.isin(["tx_power", "tx_padmount"])].groupby("year").in_service_n.sum()
     assert g.loc[2026] > 0 and g.loc[2027] == pytest.approx(0.0, abs=1e-9)
+
+
+# --- records: nuclear licences, observed retirement ages, county fixes ---
+
+def test_nuclear_retires_at_its_licence():
+    u = RT.fleet()
+    nuc = u[u.technology == "nuclear"]
+    assert nuc.dated.all() and len(nuc) == 4
+    df = RT.forecast(units=nuc).groupby(["case", "year"]).retired_mw.sum()
+    for case in ("early", "central"):
+        x = df.loc[case]
+        assert set(x[x > 0].index) == {2047, 2048, 2050} and x.sum() == pytest.approx(nuc[nuc.planned_central <= 2050].mw.sum())
+    assert df.loc["late"].sum() == 0.0                    # a subsequent renewal carries all four past 2050
+
+
+def test_thermal_lifetimes_are_the_observed_ages():
+    o, L = RT.observed_ages(), RT.lifetimes()
+    for t in ("coal", "gas_steam", "OCGT", "gas_engine", "oil", "hydro", "biomass"):
+        assert L[t, "early"]["mean"] == o[t]["p25"] and L[t, "late"]["mean"] == o[t]["p75"]
+        assert L[t, "central"]["mean"] == pytest.approx(o[t]["mean"]) and L[t, "central"]["shape"] == pytest.approx(o[t]["shape"])
+    assert RT.weibull_shape_for_cv(0.2) == pytest.approx(5.8, abs=0.1)
+
+
+def test_county_fixes_leave_no_unmatched_zone():
+    u = RT.fleet()
+    assert not (u.zone == "TX").any() and not u.county.isin(list(RT.COUNTY_FIX)).any()
+
+
+# --- the CEM's side: pathway steps, its own retirements, hydrogen storage ---
+
+def test_buildout_steps_are_spread_and_h2_is_storage():
+    cem = pd.DataFrame([dict(run_id="t", scenario="t", year=y, technology=t, zone="COAST", metric=m, value=v, unit="")
+                        for y, t, m, v in ((2032, "solar", "added", 100.0), (2035, "solar", "added", 300.0),
+                                           (2035, "h2", "energy_added", 900.0))])
+    b = RT.read_buildout(cem)
+    s = b[b.technology == "solar"].set_index("online_year").mw
+    assert s.to_dict() == {2032: 100.0, 2033: 100.0, 2034: 100.0, 2035: 100.0}
+    h = b[b.technology == "h2_storage"]
+    assert h.mwh.sum() == pytest.approx(900.0) and (h.mw == 0).all() and set(h.online_year) == {2033, 2034, 2035}
+    t = RT.transformers(cases=("central",), units=b.iloc[:0], buildout=h)
+    assert t[t.cls.isin(["tx_power", "tx_padmount"])].in_service_n.sum() == 0.0
+
+
+def test_cem_retirements_take_over_thermal():
+    u = RT.fleet()
+    coal = u[(u.technology == "coal")].head(2)
+    p0, g0, mw0 = int(coal.plant_id.iloc[0]), str(coal.generator_id.iloc[0]), float(coal.mw.iloc[0])
+    cem = RT.read_cem_retirements(pd.DataFrame([dict(eia_plant_id=p0, eia_generator_id=g0, year=2030, mw_retired=mw0 / 2)]))
+    df = RT.forecast(units=coal, cases=("central",), cem_retired=cem).groupby("year")[["retired_mw", "in_service_mw"]].sum()
+    assert df.retired_mw.sum() == pytest.approx(mw0 / 2) and df.loc[2030].retired_mw == pytest.approx(mw0 / 2)
+    assert df.loc[2050].in_service_mw == pytest.approx(coal.mw.sum() - mw0 / 2)
+
+
+# --- wind partial repowering ---
+
+def test_repowering_follows_the_credit_window():
+    r = RT.repowering().groupby(["case", "year"]).repowered_mw.sum()
+    assert r.loc["late"].sum() == 0.0
+    assert r.loc["central"].loc[2029:].sum() == 0.0 and r.loc["central"].loc[2026:2028].min() > 0
+    assert r.loc["early"].loc[2030:].sum() == 0.0 and r.loc["early"].sum() > r.loc["central"].sum()
+
+
+def test_repowering_takes_only_what_is_left():
+    u = RT.fleet()
+    w = u[(u.technology == "onwind") & (u.online_year == 2012)].head(1)
+    mw = float(w.mw.iloc[0])
+    r = RT.repowering(units=w, cases=("central",)).set_index("year").repowered_mw
+    share, _ = RT.path(RT.lifetimes()["onwind", "central"], 2012, planned=w.planned_central.iloc[0])
+    assert r.loc[2026] == pytest.approx(mw * (1 - 0.39) * 0.025 * (1 - share.get(2026, 0.0)))
+    assert r.sum() <= mw * (1 - 0.39)
+
+
+# --- tonnes reaching end of life ---
+
+def test_intensities_have_sources_and_ranges():
+    t = RT.intensities()
+    assert ((t.low <= t.central + 1e-12) & (t.central <= t.high + 1e-12)).all() and (t.high > 0).all()
+    assert t.unit.isin(list(RT.QTY)).all() and (t.source.str.len() > 5).all() and t.url.str.startswith("http").all()
+    known = {k for k, _ in RT.lifetimes()}
+    assert set(t["item"]) - {"onwind_repower"} <= known
+    assert set(RT.INTENSITY_PROXY.values()) <= set(t["item"])
+    c = pd.read_csv(RT.DATA / "battery_chemistry.csv")
+    assert c.year.is_monotonic_increasing and c.lfp_share.is_monotonic_increasing and c.lfp_share.between(0, 1).all()
+
+
+def test_tonnes_are_quantity_times_intensity():
+    u = RT.fleet()
+    w = u[(u.technology == "onwind") & (u.online_year == 2012)].head(1)
+    t = RT.tonnes(cases=("central",), units=w, tx=False)
+    ret = RT.forecast(units=w, cases=("central",)).retired_mw.sum()
+    rep = RT.repowering(units=w, cases=("central",)).repowered_mw.sum()
+    I = RT.intensities().set_index(["item", "material"])
+    st = t[t.material == "steel"].groupby("item").tonnes.sum()
+    assert st["onwind"] == pytest.approx(ret * I.loc[("onwind", "steel"), "central"])
+    assert st["onwind_repower"] == pytest.approx(rep * I.loc[("onwind_repower", "steel"), "central"])
+    s = u[(u.technology == "solar") & (u.planned_retirement_year.between(2026, 2050))].head(3)
+    if len(s):
+        ts = RT.tonnes(cases=("central",), units=s, tx=False)
+        mw = RT.forecast(units=s, cases=("central",)).retired_mw.sum()
+        assert ts[ts.material == "glass"].tonnes.sum() == pytest.approx(
+            mw * RT.solar_dc_ratio(s) * I.loc[("solar", "glass"), "central"])
+
+
+def test_battery_minerals_follow_chemistry_by_vintage():
+    u = RT.fleet()
+    b = u[u.technology == "battery"]
+    f = RT.forecast(units=b, cases=("central",), by_vintage=True)
+    t = RT.tonnes(cases=("central",), units=b, tx=False)
+    cm = RT.cell_minerals()
+    s = RT.lfp_share(f.online_year.to_numpy())
+    li = (f.retired_mwh * (s * cm.loc["lithium", "LFP"] + (1 - s) * cm.loc["lithium", RT.NMC_STANDIN])).sum()
+    assert t[t.material == "lithium"].tonnes.sum() == pytest.approx(li)
+    assert (t[t.material == "lithium"].within == "battery_cells").all()
+    assert RT.lfp_share(2012) < RT.lfp_share(2024) <= 0.9
+    co = t[t.material == "cobalt"].tonnes.sum()
+    assert 0 < co < f.retired_mwh.sum() * cm.loc["cobalt", RT.NMC_STANDIN]
