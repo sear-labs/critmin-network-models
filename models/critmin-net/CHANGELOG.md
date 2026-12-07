@@ -3,6 +3,20 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
+## Unreleased
+
+- **Texas retirement forecast (tool #6, v0.1), `critmin_net.retire`.** When ERCOT's generators and storage reach
+  physical end of life, by year (2026-2050), county, weather zone and technology, in early, central and late cases;
+  `scripts/texas_retire.py` writes `results/texas_retire/` (MW and MWh retired and in service, a check table, the CEM's
+  long format by zone, `run.json`). Each unit retires by a Weibull lifetime from its online year, conditional on being
+  in service at the end of 2025; EIA-860's planned retirement years are honoured. A CEM export's buildout is layered
+  on by vintage and zone (`--buildout`). Inputs, frozen in `data/texas_fleet/`: the EIA-860 2025 ERCOT fleet (2,185
+  generators) and `lifetimes.csv`, every row sourced and checked (IRENA/IEA-PVPS 2016 for PV, NREL ATB 2025, Rand et al.
+  2026 for observed wind decommissioning, NREL and PNNL for storage, EIA for coal); gas, nuclear, hydro and the small
+  classes are proxies or placeholders and say so. Not modelled: wind's partial repowering, and economic retirement of
+  thermal plants (the CEM's). Transformers: the stock-turnover code is in (`transformers()`, held back until its
+  parameters are sourced; its tests skip until then). No existing model or baseline changes.
+
 ## 0.18.0 (2026-12-05)
 
 The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:
