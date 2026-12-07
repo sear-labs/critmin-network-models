@@ -24,7 +24,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # The frozen inputs ship with the package: `pip install git+...` brings no data/ folder (standard, Part 6).
-critmin_net = ["data/*.md", "data/*.sha256", "data/**/*.csv", "data/**/*.json"]
+critmin_net = ["data/*.md", "data/**/*.md", "data/*.sha256", "data/**/*.csv", "data/**/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
