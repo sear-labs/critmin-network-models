@@ -223,7 +223,7 @@ def test_intensities_have_sources_and_ranges():
     assert ((t.low <= t.central + 1e-12) & (t.central <= t.high + 1e-12)).all() and (t.high > 0).all()
     assert t.unit.isin(list(RT.QTY)).all() and (t.source.str.len() > 5).all() and t.url.str.startswith("http").all()
     known = {k for k, _ in RT.lifetimes()}
-    assert set(t["item"]) - {"onwind_repower"} <= known
+    assert set(t["item"]) - {"onwind_repower", "solar_module", "ev_pack"} <= known
     assert set(RT.INTENSITY_PROXY.values()) <= set(t["item"])
     c = pd.read_csv(RT.DATA / "battery_chemistry.csv")
     assert c.year.is_monotonic_increasing and c.lfp_share.is_monotonic_increasing and c.lfp_share.between(0, 1).all()
@@ -232,7 +232,7 @@ def test_intensities_have_sources_and_ranges():
 def test_tonnes_are_quantity_times_intensity():
     u = RT.fleet()
     w = u[(u.technology == "onwind") & (u.online_year == 2012)].head(1)
-    t = RT.tonnes(cases=("central",), units=w, tx=False)
+    t = RT.tonnes(cases=("central",), units=w, tx=False, ev=False)
     ret = RT.forecast(units=w, cases=("central",)).retired_mw.sum()
     rep = RT.repowering(units=w, cases=("central",)).repowered_mw.sum()
     I = RT.intensities().set_index(["item", "material"])
@@ -241,17 +241,20 @@ def test_tonnes_are_quantity_times_intensity():
     assert st["onwind_repower"] == pytest.approx(rep * I.loc[("onwind_repower", "steel"), "central"])
     s = u[(u.technology == "solar") & (u.planned_retirement_year.between(2026, 2050))].head(3)
     if len(s):
-        ts = RT.tonnes(cases=("central",), units=s, tx=False)
-        mw = RT.forecast(units=s, cases=("central",)).retired_mw.sum()
+        ts = RT.tonnes(cases=("central",), units=s, tx=False, ev=False)
+        f = RT.forecast(units=s, cases=("central",), by_vintage=True)
+        mod = (f.retired_mw * RT.solar_module_factor(f.online_year.to_numpy())).sum()
         assert ts[ts.material == "glass"].tonnes.sum() == pytest.approx(
-            mw * RT.solar_dc_ratio(s) * I.loc[("solar", "glass"), "central"])
+            mod * RT.solar_dc_ratio(s) * I.loc[("solar_module", "glass"), "central"])
+        assert ts[ts.material == "steel"].tonnes.sum() == pytest.approx(
+            f.retired_mw.sum() * RT.solar_dc_ratio(s) * I.loc[("solar", "steel"), "central"])
 
 
 def test_battery_minerals_follow_chemistry_by_vintage():
     u = RT.fleet()
     b = u[u.technology == "battery"]
     f = RT.forecast(units=b, cases=("central",), by_vintage=True)
-    t = RT.tonnes(cases=("central",), units=b, tx=False)
+    t = RT.tonnes(cases=("central",), units=b, tx=False, ev=False)
     cm = RT.cell_minerals()
     s = RT.lfp_share(f.online_year.to_numpy())
     li = (f.retired_mwh * (s * cm.loc["lithium", "LFP"] + (1 - s) * cm.loc["lithium", RT.NMC_STANDIN])).sum()
@@ -260,3 +263,78 @@ def test_battery_minerals_follow_chemistry_by_vintage():
     assert RT.lfp_share(2012) < RT.lfp_share(2024) <= 0.9
     co = t[t.material == "cobalt"].tonnes.sum()
     assert 0 < co < f.retired_mwh.sum() * cm.loc["cobalt", RT.NMC_STANDIN]
+
+
+# --- the battery network's view ---
+
+def test_network_eol_is_the_storage_mwh_by_chemistry():
+    u = RT.fleet()
+    b = u[u.technology == "battery"]
+    f = RT.forecast(units=b, cases=("central",), by_vintage=True)
+    e = RT.network_eol(retired=f)
+    assert e.gwh.sum() == pytest.approx(f.retired_mwh.sum() / 1000.0)
+    assert set(e.chemistry) <= {"lfp", "nmc_hi", "nmc_lo"} and set(e.use) == {"storage"}
+    lfp = (f.retired_mwh * RT.lfp_share(f.online_year.to_numpy())).sum() / 1000.0
+    assert e[e.chemistry == "lfp"].gwh.sum() == pytest.approx(lfp)
+
+
+def test_network_check_compares_with_the_networks_us_retirements():
+    from critmin_net import battery as B
+    spec = B.LIFECYCLE["life"]["storage"]
+    e = RT.network_eol(cases=("central",), life={("battery", "central"): spec})
+    c = RT.network_check(e).set_index("year")
+    assert c.index.max() == 2040 and (c.us_gwh > 0).all()
+    # at the network's own storage life, Texas's share of US retirements to 2030 is near its share of US storage
+    # placed in 2023-2025 (EIA-860 against the network's IEA-based US demand)
+    assert 0.05 < c.loc[2026:2030].texas_share.mean() < 0.25
+
+
+
+# --- solar module mass by install year ---
+
+def test_solar_module_mass_follows_efficiency_and_thin_film():
+    m = pd.read_csv(RT.DATA / "solar_module_mass.csv")
+    f = pd.read_csv(RT.DATA / "solar_thin_film_share.csv")
+    c24, t24 = m.set_index("year").loc[2024, ["csi_t_per_mw", "cdte_t_per_mw"]]
+    tf = f.set_index("year").thin_film_share[2024]
+    assert RT.solar_module_mass(2024) == pytest.approx((1 - tf) * c24 + tf * t24)
+    assert RT.solar_module_mass(2030) == pytest.approx(RT.solar_module_mass(2024))
+    assert RT.solar_module_factor(2024) == pytest.approx(RT.solar_module_mass(2024) / c24)
+    assert RT.solar_module_mass(2010) > RT.solar_module_mass(2020) > RT.solar_module_mass(2024)
+    assert m.csi_t_per_mw.is_monotonic_decreasing
+
+
+# --- EV battery packs ---
+
+def test_ev_vintages_take_the_stock_and_aeo_sales():
+    v = RT.ev_vintages("CB2026")
+    st = pd.read_csv(RT.DATA / "ev_stock_by_model_year.csv")
+    stock = v[v.source == "stock"]
+    assert stock[stock.drivetrain == "BEV"].vehicles.sum() == st.bev.sum()
+    a = pd.read_csv(RT.DATA / "ev_sales_aeo2026_wsc.csv")
+    a = a[(a.case == "CB2026") & (a.drivetrain == "BEV")].set_index("year").wsc_sales_thousand
+    sales = v[(v.source == "sales") & (v.drivetrain == "BEV")].set_index("model_year").vehicles
+    assert sales[2030] == pytest.approx(1000 * a[2030] * RT.TX_SHARE_OF_WSC["BEV"])
+    assert sales[2026] == pytest.approx(1000 * a[2026] * RT.TX_SHARE_OF_WSC["BEV"] - st.loc[st.model_year > 2025, "bev"].sum())
+    assert set(v[v.model_year >= 2025].kwh) <= {85.0, 15.0}
+    with pytest.raises(KeyError):
+        RT.ev_vintages("NOPE")
+
+
+def test_ev_packs_balance_and_follow_chemistry():
+    e = RT.ev_packs(cases=("central",))
+    v = RT.ev_vintages()
+    end = e[e.year == RT.END]
+    assert e.retired_n.sum() + end.in_service_n.sum() == pytest.approx(v.vehicles.sum(), rel=1e-9)
+    gwh = (v.vehicles * v.kwh).sum() / 1e6
+    assert e.retired_gwh.sum() + end.in_service_gwh.sum() == pytest.approx(gwh, rel=1e-9)
+    assert set(e.chemistry) <= {"lfp", "nmc_hi", "nmc_lo"}
+    t = RT.tonnes(cases=("central",), units=RT.fleet().iloc[:0], tx=False, ev=e)
+    cm = RT.cell_minerals()
+    by = e.groupby("chemistry").retired_gwh.sum()
+    icct = {"lfp": "LFP", "nmc_hi": "NMC811", "nmc_lo": "NMC532"}
+    li = sum(g * 1000 * cm.loc["lithium", icct[c]] for c, g in by.items())
+    x = t[(t["item"] == "ev_pack") & (t.material == "lithium")]
+    assert x.tonnes.sum() == pytest.approx(li) and (x.within == "battery_modules").all() and (x.zone == "TEXAS").all()
+    n = RT.network_eol(retired=RT.forecast(units=RT.fleet().iloc[:0], cases=("central",), by_vintage=True), ev=e)
+    assert n[n.use == "ev"].gwh.sum() == pytest.approx(e.retired_gwh.sum())

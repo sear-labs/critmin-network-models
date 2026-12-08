@@ -13,8 +13,15 @@ Writes:
     transformers_check.csv  by case and class: in service 2026 and 2050, retired by decade, failed and decommissioned
     repowering.csv    case, year, zone, county, repowered_mw, repowered_turbines (wind partial repowering: new blades,
                       hubs and nacelles on old towers; not a retirement)
-    tonnes.csv        case, year, zone, county, item (technology, onwind_repower or transformer class), material, within
-                      (set for a part of another row: leave out of mass totals), tonnes_low, tonnes, tonnes_high
+    ev_packs.csv      case, year, drivetrain, chemistry, source (stock or sales), retired_n, retired_gwh, in_service_n,
+                      in_service_gwh (Texas light-duty EV battery packs, statewide)
+    ev_check.csv      by case and drivetrain: vehicles and GWh in service 2025 and 2050, retired by decade
+    network_eol.csv   case, year, use (storage, ev), chemistry (the battery network's lfp, nmc_hi, nmc_lo), gwh: Texas
+                      packs reaching end of life in the battery network's terms
+    network_check.csv case, year, use, texas_gwh, us_gwh, texas_share: against the network's own US retirements (to 2040)
+    tonnes.csv        case, year, zone, county, item (technology, onwind_repower, solar_module, transformer class or
+                      ev_pack), material, within (set for a part of another row: leave out of mass totals), tonnes_low,
+                      tonnes, tonnes_high
     tonnes_check.csv  by case, item and material: tonnes by decade, with low and high for 2026-2050
     check.csv         by case and technology: MW in service at the end of 2025, retired 2026-2030, 2031-2040,
                       2041-2050, in service at the end of 2050, and whether the books balance
@@ -79,6 +86,21 @@ def tonnes_check(t):
     return pd.DataFrame(rows).round(1)
 
 
+def ev_check(e):
+    rows = []
+    for (case, dt), x in e.groupby(["case", "drivetrain"]):
+        r = x.groupby("year")[["retired_n", "retired_gwh"]].sum()
+        ins = x.groupby("year")[["in_service_n", "in_service_gwh"]].sum()
+        st = x[x.source == "stock"]
+        rows.append(dict(case=case, drivetrain=dt,
+                         in_service_2025_n=st.retired_n.sum() + st[st.year == RT.END].in_service_n.sum(),
+                         in_service_2050_n=ins.in_service_n.iloc[-1], in_service_2050_gwh=ins.in_service_gwh.iloc[-1],
+                         retired_2026_2030_n=r.retired_n.loc[2026:2030].sum(),
+                         retired_2031_2040_n=r.retired_n.loc[2031:2040].sum(),
+                         retired_2041_2050_n=r.retired_n.loc[2041:2050].sum(), retired_2026_2050_gwh=r.retired_gwh.sum()))
+    return pd.DataFrame(rows).round(1)
+
+
 def cem_long(df, run_id):
     z = df.groupby(["case", "year", "technology", "zone"])[["retired_mw", "retired_mwh", "in_service_mw",
                                                              "in_service_mwh"]].sum().reset_index()
@@ -98,6 +120,9 @@ def main():
     ap.add_argument("--skip", nargs="*", default=[], help="CEM technologies to leave out of the buildout (no lifetime yet)")
     ap.add_argument("--population", default="Mid", choices=RT.POP_SCENARIOS,
                     help="Texas Demographic Center projection that grows distribution transformers")
+    ap.add_argument("--ev-sales", default="CB2026", choices=RT.EV_SALES_CASES, help="AEO2026 case for future EV sales")
+    ap.add_argument("--no-ev", action="store_true")
+    ap.add_argument("--no-network", action="store_true", help="skip the check against the battery network's US retirements")
     ap.add_argument("--no-transformers", action="store_true")
     ap.add_argument("--no-tonnes", action="store_true")
     ap.add_argument("--out", default=str(OUT))
@@ -123,9 +148,21 @@ def main():
         t.to_csv(out / "transformers.csv", index=False)
         tk = tx_check(t)
         tk.to_csv(out / "transformers_check.csv", index=False)
+    ev, ek = False, None
+    if not a.no_ev:
+        ev = RT.ev_packs(sales=a.ev_sales)
+        ev.to_csv(out / "ev_packs.csv", index=False)
+        ek = ev_check(ev)
+        ek.to_csv(out / "ev_check.csv", index=False)
+    ne = RT.network_eol(retired=dv, ev=ev if ev is not False else None)
+    ne.to_csv(out / "network_eol.csv", index=False)
+    nk = None
+    if not a.no_network:
+        nk = RT.network_check(ne)
+        nk.to_csv(out / "network_check.csv", index=False)
     mk = None
     if not a.no_tonnes:
-        mt = RT.tonnes(buildout=b, cem_retired=cr, retired=dv, repowered=rp, tx=t)
+        mt = RT.tonnes(buildout=b, cem_retired=cr, retired=dv, repowered=rp, tx=t, ev=ev)
         mt.to_csv(out / "tonnes.csv", index=False)
         mk = tonnes_check(mt)
         mk.to_csv(out / "tonnes_check.csv", index=False)
@@ -140,6 +177,7 @@ def main():
                 cases=list(RT.CASES), years=[RT.START + 1, RT.END],
                 inputs={p.name: sha(p) for p in sorted(RT.DATA.iterdir()) if p.is_file()},
                 population=a.population, solar_dc_ratio=RT.solar_dc_ratio(), nmc_standin=RT.NMC_STANDIN,
+                ev_sales=None if a.no_ev else a.ev_sales, tx_share_of_wsc=RT.TX_SHARE_OF_WSC,
                 intensity_proxy=RT.INTENSITY_PROXY, transformers=RT.tx_params() if tk is not None else None,
                 lifetimes={f"{t}|{c}": v for (t, c), v in RT.lifetimes().items()},
                 buildout=dict(file=a.buildout, sha256=sha(a.buildout), skipped=a.skip) if a.buildout else None,
@@ -149,6 +187,11 @@ def main():
     print(ck.to_string(index=False))
     if tk is not None:
         print("\ntransformers (estimated)\n" + tk.to_string(index=False))
+    if ek is not None:
+        print("\nEV packs, Texas light-duty (" + a.ev_sales + ")\n" + ek.to_string(index=False))
+    if nk is not None:
+        w = nk[nk.case == "central"].pivot_table(index="year", columns="use", values="texas_share")
+        print("\nTexas share of the battery network's US pack retirements (central)\n" + w.round(3).to_string())
     rpc = rp.groupby("case").repowered_mw.sum()
     print("\nrepowered MW by case: " + ", ".join(f"{c} {v:,.0f}" for c, v in rpc.items()))
     if mk is not None:

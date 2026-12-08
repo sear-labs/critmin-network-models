@@ -55,17 +55,43 @@ version and says why here.
   (construction by 4 July 2026, service within four years). About 39% of the 2005-2014 vintages and 90% of 2000-2004
   were already repowered by 2025. Central 1,180 MW in 2026-2028; early 4,250 MW.
 - **Tonnes reaching end of life, `retire.tonnes()`.** Material in what retires (plants by vintage, repowered rotors and
-  nacelles, transformers), from per-MW, per-MWh, per-MVA and per-unit intensities in
+  nacelles, transformers, EV packs), from per-MW, per-MWh, per-MVA and per-unit intensities in
   `data/texas_fleet/material_intensity.csv`, each row with its source and location and a low and high from the
   sources' ranges: NREL/TP-6A20-81483 (2023), JRC EUR 30095 EN (2020) and Cooperman et al. (2021) for wind; IEA-PVPS
-  T12-33:2026 for solar, per MW DC (the fleet's DC/AC ratio, 1.30); Jasper et al. (2026) for grid batteries; ABB's
-  250 MVA EPD, IEA-PVPS Table 49 and a 25 kVA manufacturer brochure for transformers; Argonne (2010) and IEA (2021) for
-  coal, combined cycle and nuclear plants. Battery cell minerals reuse the battery network's ICCT/GREET intensities,
-  with the LFP share by vintage interpolated between global points (10% in 2015 to 90% in 2025) and NMC532 standing in
-  for NMC. Gas steam, oil and biomass plants use coal's figures (a proxy); simple-cycle turbines, engines and hydro
-  have no source yet and are left out. Central, 2026-2050: about 34 Mt, of which 22.6 Mt is concrete (mostly wind
-  foundations, often left partly in place) and 8.5 Mt steel; 0.51 Mt of blade composite; 21 kt of graphite and 1.8 kt
-  of lithium in battery cells.
+  T12-33:2026 for solar, per MW DC (the fleet's DC/AC ratio, 1.30); Jasper et al. (2026) for grid batteries, its
+  supplementary enclosure and balance-of-system split itemised; ABB's 250 MVA EPD and IEA-PVPS Table 49 for power and
+  pad-mount transformers, and DOE's 2024 distribution transformer rule (Table IV.17, 482 lb for the 25 kVA overhead
+  unit) with its 2012 TSD's design report for the split; Argonne (2010) and IEA (2021) for coal, combined cycle and
+  nuclear plants, IEA's copper, nickel, chromium, cobalt and molybdenum digitized from its figure; NREL (2015) via the
+  battery network's yard cost for EV pack modules. Gas steam, oil and biomass plants use coal's figures (a proxy);
+  simple-cycle turbines take package masses for steel (Baker Hughes LM6000PF, Siemens SGT-8000H) and the combined-cycle
+  metals (proxy), gas engines the Wartsila 34SG and 50SG leaflets' masses, and hydro Sullivan et al. (2010) and IEA
+  (2021) for steel, copper and aluminium, with dam concrete only in the high case (dams are rarely removed). Solar is split into the module (scaled by install
+  year to that year's module mass: crystalline silicon and CdTe at their masses, ITRPV efficiencies and IEA-PVPS LCI
+  reports, weighted by LBNL's thin-film share of US utility additions; 129 t/MW in 2008 to 58 in 2024) and the plant
+  (cabling, structure, foundations). Battery cell minerals reuse the battery network's ICCT/GREET intensities: grid
+  storage with the LFP share by vintage interpolated between global points (10% in 2015, 33% in 2020, 65% in 2022,
+  80% in 2023, 90% in 2025: Wood Mackenzie, IEA) and NMC811 standing in for NMC; EV packs by model-year chemistry.
+  Central, 2026-2050: about 37.6 Mt, of which 22.6 Mt is concrete (mostly wind foundations, often left partly in
+  place) and 8.7 Mt steel; 0.51 Mt of blade composite; 3.1 Mt of EV pack modules holding 32 kt of lithium, 199 kt of
+  nickel and 26 kt of cobalt; 21 kt of graphite and 1.7 kt of lithium in grid battery cells.
+- **EV battery packs, `retire.ev_packs()`.** Texas light-duty EVs reaching end of life, statewide, 2026-2050: the
+  registered stock by model year (Atlas EV Hub's copy of the Texas DMV file, snapshot 2026-06-01: 380,554 BEV and
+  74,687 PHEV, taken as in service at the end of 2025) and future sales (EIA AEO2026, West South Central, times Texas's
+  share of that division's EVs from AFDC/Experian 2025: 0.863 BEV, 0.668 PHEV; 2026 less the model-2026 vehicles
+  already registered; cases CB2026 by default, ALTTRNP and HM2026 by `--ev-sales`), each vintage retiring at a
+  vehicle survival curve (Weibull fits to Lu (2006) NHTSA for early, Greene and Leard (2022) via ORNL TEDB for central
+  and late), times the pack kWh and US chemistry of its model year (DOE FOTW and IEA Global EV Outlook). Packs retire
+  with the vehicle (failure replacement under 0.5% for model years 2016 on). Checks: AEO2026's 2025 WSC BEV sales
+  times Texas's share give 92 k, against the observed 2025 stock gain of 92.7 k. Central: 355 GWh (4.9 M vehicles)
+  retired 2026-2050, 1,265 GWh in service in 2050; early 575 GWh, late 270.
+- **The battery network's terms, `retire.network_eol()` and `retire.network_check()`.** Texas packs reaching end of
+  life by year, use (storage, ev) and the network's chemistry groups (lfp, nmc_hi, nmc_lo), and Texas's share of the
+  network's own US retirements to 2040 (its US placements retired at `battery.LIFECYCLE` lifetimes). Texas is inside
+  the network's US region, so this is a check, not an addition. Central: about 9-10% of US EV pack retirements from
+  2030, 2-3% of storage. The two lifetimes differ: the network retires storage at a 10-year mean (tool #6's central is
+  15) and EVs at Xu et al. (2020); at the network's 10 years Texas would be 11-12% of US storage retirements to 2030.
+  `scripts/texas_retire.py` writes `ev_packs.csv`, `ev_check.csv`, `network_eol.csv` and `network_check.csv`.
 
 ## 0.18.0 (2026-12-05)
 

@@ -551,7 +551,7 @@ def repowering(cases=CASES, start=START, end=END, life=None, units=None):
 # `within` set are part of another row (lithium within battery_cells): leave them out of mass totals.
 
 INTENSITY_PROXY = {"gas_steam": "coal", "oil": "coal", "biomass": "coal"}   # steam plants: coal's figures, a proxy
-NMC_STANDIN = "NMC532"                                                       # ours: the 2010s stationary NMC
+NMC_STANDIN = "NMC811"         # the rest of storage is high-nickel, as in the battery network (battery.py, IEA 2023)
 QTY = {"t/MW": "mw", "t/MWdc": "mwdc", "t/MWh": "mwh", "t/MVA": "mva", "t/unit": "n"}
 
 
@@ -561,14 +561,33 @@ def intensities():
 
 def lfp_share(year):
     c = pd.read_csv(DATA / "battery_chemistry.csv").sort_values("year")
-    return np.interp(year, c.year, c.lfp_share)
+    return np.interp(np.asarray(year, dtype=float), c.year, c.lfp_share)
 
 
 def cell_minerals():
-    """Cell minerals per MWh (= kg per kWh) for LFP and the NMC stand-in, from the battery network's intensities."""
+    """Cell minerals per MWh (= kg per kWh) for LFP, NMC811 and NMC532, from the battery network's intensities."""
     m = pd.read_csv(N.RAW / "battery_2023_2024" / "material_intensity.csv")
-    m = m[(m["item"] == "intensity") & m.country_or_region.isna() & m.year.isna() & m.chemistry.isin(["LFP", NMC_STANDIN])]
+    m = m[(m["item"] == "intensity") & m.country_or_region.isna() & m.year.isna()
+          & m.chemistry.isin(["LFP", "NMC811", "NMC532"])]
     return m.pivot_table(index="mineral", columns="chemistry", values="value", aggfunc="first").fillna(0.0)
+
+
+def solar_module_mass(year):
+    """Module mass, t per MW DC, of US utility solar installed in `year`: crystalline silicon and thin-film (CdTe) at
+    their masses that year (solar_module_mass.csv), weighted by the thin-film share of that year's additions
+    (solar_thin_film_share.csv); between the years given, linear; outside them, the nearest."""
+    m = pd.read_csv(DATA / "solar_module_mass.csv").sort_values("year")
+    f = pd.read_csv(DATA / "solar_thin_film_share.csv").sort_values("year")
+    y = np.asarray(year, dtype=float)
+    tf = np.interp(y, f.year, f.thin_film_share)
+    return (1 - tf) * np.interp(y, m.year, m.csi_t_per_mw) + tf * np.interp(y, m.year, m.cdte_t_per_mw)
+
+
+def solar_module_factor(year):
+    """The module mass of `year`'s solar over the 2024 crystalline-silicon module that solar_module's intensities
+    describe (IEA-PVPS T12-33:2026)."""
+    m = pd.read_csv(DATA / "solar_module_mass.csv").sort_values("year")
+    return solar_module_mass(year) / float(m.csi_t_per_mw.iloc[-1])
 
 
 def solar_dc_ratio(units=None):
@@ -579,16 +598,19 @@ def solar_dc_ratio(units=None):
 
 
 def tonnes(cases=CASES, start=START, end=END, life=None, units=None, buildout=None, cem_retired=None, scenario="Mid",
-           retired=None, repowered=None, tx=None):
+           retired=None, repowered=None, tx=None, ev=None, ev_sales="CB2026"):
     """Tonnes of each material reaching end of life, by case, year, zone, county, item (a technology, onwind_repower,
-    or a transformer class) and material: tonnes_low, tonnes, tonnes_high. Pass `retired` (forecast by_vintage),
-    `repowered` (repowering) or `tx` (transformers) to reuse frames already computed; tx=False leaves transformers out."""
+    solar_module, a transformer class or ev_pack) and material: tonnes_low, tonnes, tonnes_high. Pass `retired`
+    (forecast by_vintage), `repowered` (repowering), `tx` (transformers) or `ev` (ev_packs) to reuse frames already
+    computed; tx=False or ev=False leaves them out. EV packs are Texas-wide (zone TEXAS, no county)."""
     if retired is None:
         retired = forecast(cases, start, end, life, units, buildout, by_vintage=True, cem_retired=cem_retired)
     if repowered is None:
         repowered = repowering(cases, start, end, life, units)
     if tx is None:
         tx = transformers(cases, start, end, scenario, life, units, buildout, cem_retired=cem_retired)
+    if ev is None:
+        ev = ev_packs(cases, start, end, ev_sales, life)
     I = intensities()
     dc = solar_dc_ratio(units)
     keys = ["case", "year", "zone", "county"]
@@ -598,6 +620,15 @@ def tonnes(cases=CASES, start=START, end=END, life=None, units=None, buildout=No
                        "mwh": r.retired_mwh, "mva": 0.0, "n": 0.0}),
          pd.DataFrame({**{k: repowered[k] for k in keys}, "item": "onwind_repower", "online_year": 0,
                        "mw": repowered.repowered_mw, "mwdc": 0.0, "mwh": 0.0, "mva": 0.0, "n": 0.0})]
+    s = r[r.technology == "solar"]
+    if len(s):
+        q.append(pd.DataFrame({**{k: s[k] for k in keys}, "item": "solar_module", "online_year": s.online_year, "mw": 0.0,
+                               "mwdc": s.retired_mw * dc * solar_module_factor(s.online_year.to_numpy()), "mwh": 0.0,
+                               "mva": 0.0, "n": 0.0}))
+    if ev is not False and len(ev):
+        e = ev.groupby(["case", "year"], as_index=False).retired_gwh.sum()
+        q.append(pd.DataFrame({"case": e.case, "year": e.year, "zone": "TEXAS", "county": "", "item": "ev_pack",
+                               "online_year": 0, "mw": 0.0, "mwdc": 0.0, "mwh": e.retired_gwh * 1000.0, "mva": 0.0, "n": 0.0}))
     if tx is not False and len(tx):
         q.append(pd.DataFrame({**{k: tx[k] for k in keys}, "item": tx.cls, "online_year": 0, "mw": 0.0, "mwdc": 0.0,
                                "mwh": 0.0, "mva": tx.retired_mva, "n": tx.retired_n}))
@@ -615,7 +646,148 @@ def tonnes(cases=CASES, start=START, end=END, life=None, units=None, buildout=No
             t = b.mwh * (s * v.get("LFP", 0.0) + (1 - s) * v.get(NMC_STANDIN, 0.0))
             out.append(b[keys + ["item"]].assign(material=mineral, within="battery_cells", tonnes_low=t, tonnes=t,
                                                  tonnes_high=t))
+    if ev is not False and len(ev):
+        cm = cell_minerals()
+        e = ev.groupby(["case", "year", "chemistry"], as_index=False).retired_gwh.sum()
+        icct = {v: k for k, v in NET_CHEM.items()}
+        for mineral, v in cm.iterrows():
+            t = e.retired_gwh * 1000.0 * e.chemistry.map(lambda c: v.get(icct[c], 0.0))
+            out.append(pd.DataFrame({"case": e.case, "year": e.year, "zone": "TEXAS", "county": "", "item": "ev_pack",
+                                     "material": mineral, "within": "battery_modules", "tonnes_low": t, "tonnes": t,
+                                     "tonnes_high": t}))
     out = pd.concat(out, ignore_index=True)
     out["within"] = out.within.fillna("")
     out = out.groupby(keys + ["item", "material", "within"], as_index=False)[["tonnes_low", "tonnes", "tonnes_high"]].sum()
     return out[out.tonnes_high > 0].sort_values(keys + ["item", "material"]).reset_index(drop=True)
+
+
+# --- the battery network's view: Texas packs reaching end of life, in its goods and units ---------------------------
+#
+# The battery network (horizon) retires its own US placements at battery.LIFECYCLE's lifetimes, and Texas is inside its
+# US region, so tool #6 cannot be added to it without counting Texas twice. What it gives the network instead: Texas's
+# retiring packs in the network's terms (GWh by end use and chemistry: storage at LFP or high-nickel NMC, as the
+# network's storage), and their share of the network's own US retirements, a check on both.
+
+NET_CHEM = {"LFP": "lfp", "NMC811": "nmc_hi", "NMC532": "nmc_lo"}
+
+
+def network_eol(retired=None, ev=None, cases=CASES, start=START, end=END, life=None, units=None, buildout=None,
+                cem_retired=None):
+    """GWh of Texas packs reaching end of life, by case, year, use ('storage'; 'ev' when `ev` is given: ev_packs()'s
+    frame, or one with case, year, chemistry and gwh) and chemistry (the network's 'lfp', 'nmc_hi', 'nmc_lo')."""
+    if retired is None:
+        retired = forecast(cases, start, end, life, units, buildout, by_vintage=True, cem_retired=cem_retired)
+    b = retired[(retired.technology == "battery") & (retired.retired_mwh > 0)]
+    s = lfp_share(b.online_year.to_numpy())
+    rows = [b[["case", "year"]].assign(use="storage", chemistry="lfp", gwh=b.retired_mwh.to_numpy() * s / 1000.0),
+            b[["case", "year"]].assign(use="storage", chemistry=NET_CHEM[NMC_STANDIN],
+                                       gwh=b.retired_mwh.to_numpy() * (1 - s) / 1000.0)]
+    if ev is not None and len(ev):
+        e = ev.rename(columns={"retired_gwh": "gwh"}).groupby(["case", "year", "chemistry"], as_index=False).gwh.sum()
+        rows.append(e.assign(use="ev"))
+    out = pd.concat(rows, ignore_index=True)
+    return out.groupby(["case", "year", "use", "chemistry"], as_index=False).gwh.sum()
+
+
+def network_us_retirements(years=range(START + 1, 2041), scenario="STEPS"):
+    """The battery network's own US retirements, GWh by year, use and chemistry: its US placements (history and demand
+    path, horizon.load) at battery.LIFECYCLE's lifetimes, as the network retires them. Its horizon ends in 2040."""
+    from . import battery as B
+    from . import horizon as H
+    inp = H.load(scenario)
+    placed = {}
+    for src in ("history", "demand"):
+        for (u, c, r, y), v in inp.get(src, {}).items():
+            if r == "US" and u in ("storage", "ev"):
+                placed[u, c, y] = placed.get((u, c, y), 0.0) + v
+    life = B.LIFECYCLE["life"]
+    rows = {}
+    for (u, c, a), v in placed.items():
+        spec = life.get((u, c), life[u])
+        for y in years:
+            if y > a:
+                rows[y, u, c] = rows.get((y, u, c), 0.0) + v * N.retire_share(spec, y - a)
+    return pd.DataFrame([(y, u, c, v) for (y, u, c), v in rows.items()], columns=["year", "use", "chemistry", "gwh"])
+
+
+def network_check(eol, scenario="STEPS"):
+    """Texas's share of the network's US retirements, by case, year and use (to 2040, where the horizon ends)."""
+    us = network_us_retirements(scenario=scenario).groupby(["year", "use"]).gwh.sum().rename("us_gwh")
+    tx = eol.groupby(["case", "year", "use"]).gwh.sum().rename("texas_gwh").reset_index()
+    out = tx.merge(us.reset_index(), on=["year", "use"], how="inner")
+    return out.assign(texas_share=out.texas_gwh / out.us_gwh.where(out.us_gwh > 0))
+
+
+
+# --- electric-vehicle battery packs in Texas ---------------------------------------------------------------------
+#
+# Light-duty EVs registered in Texas (Atlas EV Hub's copy of the Texas DMV file, by model year, snapshot 2026-06-01) and
+# future sales (EIA AEO2026, West South Central, times Texas's share of that division's EVs: AFDC/Experian 2025), each
+# vintage retiring at a vehicle survival curve (packs retire with the vehicle: failure replacement is under 0.5% for
+# model years 2016 on), times the average pack kWh and the battery chemistry of its model year. Texas-wide, not ERCOT:
+# the DMV file is statewide. The snapshot's vehicles are taken as in service at the end of 2025; 2026's sales are AEO's
+# less the model-2026 and later vehicles already registered.
+
+TX_SHARE_OF_WSC = {"BEV": 0.863, "PHEV": 0.668}   # Texas / West South Central EV stock, end of 2025 (AFDC/Experian
+                                                  # Vehicle Registration Counts by State: TX 387,400 and 79,900 BEV, PHEV)
+EV_SALES_CASES = ("CB2026", "ALTTRNP", "HM2026")  # AEO2026 counterfactual baseline, alternative transportation, high growth
+
+
+def _by_model_year(df, years, cols):
+    """For each year, the row of df with the greatest model_year at or before it (the first row before them all)."""
+    d = df.sort_values("model_year").reset_index(drop=True)
+    i = np.searchsorted(d.model_year.to_numpy(), np.asarray(years), side="right") - 1
+    return d.loc[np.clip(i, 0, len(d) - 1), cols].reset_index(drop=True)
+
+
+def ev_vintages(sales="CB2026", start=START, end=END):
+    """Texas light-duty EVs by model year and drivetrain: the registered stock and AEO2026's future sales, with each
+    vintage's pack kWh. Columns: model_year, drivetrain, vehicles, kwh, source (stock or sales)."""
+    st = pd.read_csv(DATA / "ev_stock_by_model_year.csv")
+    rows = [(int(r.model_year), dt, float(getattr(r, dt.lower())), "stock") for r in st.itertuples() for dt in ("BEV", "PHEV")]
+    a = pd.read_csv(DATA / "ev_sales_aeo2026_wsc.csv")
+    a = a[a.case == sales]
+    if not len(a):
+        raise KeyError(f"no AEO2026 sales case {sales!r}; one of {EV_SALES_CASES}")
+    for dt in ("BEV", "PHEV"):
+        x = a[a.drivetrain == dt].set_index("year").wsc_sales_thousand
+        already = st.loc[st.model_year > start, dt.lower()].sum()
+        for y in range(start + 1, end + 1):
+            n = 1000.0 * float(x.get(y, x.iloc[-1])) * TX_SHARE_OF_WSC[dt]
+            if y == start + 1:
+                n = max(0.0, n - already)
+            rows.append((y, dt, n, "sales"))
+    v = pd.DataFrame(rows, columns=["model_year", "drivetrain", "vehicles", "source"])
+    v = v[v.vehicles > 0].reset_index(drop=True)
+    k = _by_model_year(pd.read_csv(DATA / "ev_pack_kwh.csv"), v.model_year, ["bev_kwh", "phev_kwh"])
+    v["kwh"] = np.where(v.drivetrain == "BEV", k.bev_kwh, k.phev_kwh)
+    return v
+
+
+def ev_packs(cases=CASES, start=START, end=END, sales="CB2026", life=None):
+    """Texas EV packs reaching end of life, by case, year, drivetrain, chemistry (the battery network's lfp, nmc_hi,
+    nmc_lo) and source: retired_n (vehicles), retired_gwh, in_service_n, in_service_gwh."""
+    L = lifetimes() | (life or {})
+    v = ev_vintages(sales, start, end)
+    ch = _by_model_year(pd.read_csv(DATA / "ev_chemistry.csv"), v.model_year, ["nmc_hi", "nmc_lo", "lfp"])
+    rows = {}
+    for i, r in v.iterrows():
+        for case in cases:
+            share, _ = path(L["ev", case], int(r.model_year), start, end)
+            cum = 0.0
+            for y in range(start + 1, end + 1):
+                ret = share.get(y, 0.0)
+                cum += ret
+                alive = 0.0 if y < r.model_year else max(0.0, 1.0 - cum)
+                for c in ("nmc_hi", "nmc_lo", "lfp"):
+                    f = float(ch.loc[i, c])
+                    if f <= 0:
+                        continue
+                    kk = (case, y, r.drivetrain, c, r.source)
+                    t = rows.setdefault(kk, [0.0, 0.0, 0.0, 0.0])
+                    t[0] += ret * r.vehicles * f; t[1] += ret * r.vehicles * f * r.kwh / 1e6
+                    t[2] += alive * r.vehicles * f; t[3] += alive * r.vehicles * f * r.kwh / 1e6
+    out = pd.DataFrame([kk + tuple(t) for kk, t in rows.items()],
+                       columns=["case", "year", "drivetrain", "chemistry", "source", "retired_n", "retired_gwh",
+                                "in_service_n", "in_service_gwh"])
+    return out.sort_values(["case", "year", "drivetrain", "chemistry", "source"]).reset_index(drop=True)
