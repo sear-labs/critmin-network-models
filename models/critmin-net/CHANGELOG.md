@@ -3,6 +3,21 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
+## Unreleased
+
+- **Grid equipment, the transformer chain: frozen inputs** (`src/critmin_net/data/grid_2023_2024/`, 1,696 rows in five
+  files, ids G, H, T, M, D), for the network scoped in `docs/grid-scope.md`: electrical steel, cores, winding wire,
+  bushings and tap changers, transformers in tool #6's classes and shunt reactors, for the US with Texas as a part of
+  US demand. An independent check of 184 rows (181 confirmed, 3 corrected, applied in the rows); `GAPS.md` lists what
+  the sources do not give. No model reads them yet; nothing else changes.
+- **`docs/grid-scope.md`**: grid equipment as separate chains on the one engine (transformers first, then switching
+  and reactive power, then lines; power electronics and HVDC as their own networks), each taking the others' demand
+  as fixed and solved in turn; national first with Texas as a subset; levels global, national, state (Jones,
+  2026-12-09).
+- **`docs/levels-scope.md`** (proposed, not built): the state level as demand parts of a region's demand, sharing its
+  balance and price, off by default; a test of whether a state moves the national price; paper 2's Texas bookkeeping
+  moved into it.
+
 ## 0.18.0 (2026-12-05)
 
 The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:
