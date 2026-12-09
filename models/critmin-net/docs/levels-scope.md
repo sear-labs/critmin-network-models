@@ -22,7 +22,8 @@ prototype by Sara Alavi.
 
 ## The change: demand parts
 
-One engine option, off by default: **`demand_parts`**, `{(good, region, year): {part: quantity or share}}`. It splits
+One engine option, off by default: **`demand_parts`**, `{(good, region, year): {part: {"share": s} or {"units": q} or
+both}}` (built 2026-12-09, `tests/test_parts.py`). It splits
 a region's final demand (and its demand curve, if it has one) into named parts that share the region's balance and
 its price. No node, region or trade arc is added.
 
@@ -30,8 +31,11 @@ its price. No node, region or trade arc is added.
   add to one, the model is the same LP with its demand blocks cut into pieces: the same objective and prices (ties
   aside, as always with `PYTHONHASHSEED`). That is the test that it changes nothing by itself.
 - A part given as a quantity (or a linear expression, like paper 2's purchases) is fixed demand in the region's
-  balance; the other parts keep the rest of the curve.
-- Results gain served quantities by part (`served_parts`), so Texas is reported as its own row at the US price.
+  balance and takes nothing from the curve. With a share too, the quantity replaces that share, which is paper 2's
+  Texas (its 15% of US storage replaced by the energy model's cells). Shares must add to one, so nothing is dropped
+  except what a quantity part replaces.
+- Results gain served quantities by part (`parts_served(h)`, `results()["served_parts"]`), so Texas is reported as
+  its own row at the US price. Unmet demand stays the region's, not split by part.
 - `combine()` merges `demand_parts` like the other keyed options.
 
 A separate state node, with its own balance and price, is added only if something separates the state from the
@@ -57,9 +61,9 @@ reactors, where ERCOT's plans could be a large share of US demand for a few year
 
 ## Order
 
-1. Engine: `demand_parts` and `served_parts` in `network.build()` and `combine()`, off by default; tests: shares
-   that add to one reproduce the unsplit solve (objective and duals); a quantity part is fixed demand; parts are
-   reported. The battery baseline does not move.
+1. Built 2026-12-09. Engine: `demand_parts` and `served_parts` in `network.build()` and `combine()`, off by default;
+   tests: shares that add to one reproduce the unsplit solve (objective and duals); a quantity part is fixed demand;
+   parts are reported. The battery baseline does not move.
 2. The transformer chain uses it from the start: US demand is built from parts, Texas one of them.
 3. `state_effect()` and its test on a small network.
 4. Paper 2: move the Texas bookkeeping into a part; rerun locally; compare with job 326861; regenerate if it moves.

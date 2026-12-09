@@ -14,9 +14,15 @@ version and says why here.
   and reactive power, then lines; power electronics and HVDC as their own networks), each taking the others' demand
   as fixed and solved in turn; national first with Texas as a subset; levels global, national, state (Jones,
   2026-12-09).
-- **`docs/levels-scope.md`** (proposed, not built): the state level as demand parts of a region's demand, sharing its
-  balance and price, off by default; a test of whether a state moves the national price; paper 2's Texas bookkeeping
-  moved into it.
+- **`docs/levels-scope.md`**: the state level as demand parts of a region's demand, sharing its balance and price,
+  off by default; a test of whether a state moves the national price; paper 2's Texas bookkeeping moved into it.
+- **`build(demand_parts=...)`**, step 1 of that scope: `{(good, region, year): {part: {"share": s} or {"units": q} or
+  both}}` splits a region's final demand (with its extra demand) and its demand curve into named parts in the one
+  balance, at one price; no node, region or arc is added. A share takes that share of the demand and of each curve
+  block; units are fixed demand (a number or a linear expression), replacing the part's share if it has one; shares
+  must add to one. `parts_served(h)`, and `results()["served_parts"]`, give each part's demand served. `combine()`
+  unites it like the other keyed options. Off unless used: `h["served"]` keeps its keys, and nothing else moves
+  (`tests/test_parts.py`: shares alone reproduce the unsplit objective and price on a toy worked by hand).
 
 ## 0.18.0 (2026-12-05)
 
