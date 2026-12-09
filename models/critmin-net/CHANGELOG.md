@@ -32,6 +32,12 @@ version and says why here.
   `scripts/grid_backcast.py`. No calibration: the first run misses Mexico's and the allies' share of US imports and
   Mexico's GOES imports, each traced to a named stand-in (`docs/grid-scope.md`, `GAPS.md`). Texas can be a demand
   part of the US. Nothing else changes; `tests/test_grid.py`.
+- **Grid transformer chain: a second collection of frozen inputs** in `grid_2023_2024/` (1,591 rows in six
+  files, ids X, A, W, P, S, U), for the stand-ins the first backcast missed on: plants, capacity and revenue per kVA in
+  Mexico, the allies, the rest of the world and China; tariffs, anti-dumping duties and procurement rules outside the
+  US; GOES capacity and output by producer (China's from the China Society for Metals); US plants; freight to the
+  first US port by origin. An independent check of 168 rows (166 confirmed, 2 corrected, applied in the rows);
+  `GAPS.md` adds what is still missing and where sources disagree. The backcast does not read them yet.
 
 ## 0.18.0 (2026-12-05)
 
