@@ -79,3 +79,22 @@ transformer network is built, and each will be named here and in the network's d
 - ERCOT 2031 load: the transmission utilities' 218 GW (M248) against ERCOT's adjusted 145 GW (M253).
 - The Sieyuan EPD's printed total does not match its listed materials (H227); the Hitachi Energy Finland EPDs
   (H228-H237) are 16.7 Hz railway units and are not for grid transformers.
+
+## Stand-ins chosen for the backcast (2026-12-09)
+
+`critmin_net.grid` and `data/grid_backcast/anchors.csv` (method `stand-in`, 206 of 573 rows, each with its rule) fill
+the gaps above. The ones the backcast's misses trace to:
+
+- **Assembly cost outside the US and China**: Mexico and the allies at the US cost per MVA, the rest of the world at
+  China's (no cost row for either). Mexico's lower labour cost is not represented.
+- **Assembly capacity outside the US**: each region's own demand x 1.15, the rest of the world with India's 400 GVA
+  (T489). No row gives Mexico's, Japan's, Korea's or the EU's capacity by class.
+- **Core-shop and wire-plant capacity**: 1.2 x what each region's assembly capacity needs (no tonnage row).
+- **China's GOES capacity**: 2019 output plus Baosteel's addition (G43, G48, G49), below 2023-2024 output (G44, G45).
+- **US power-transformer demand**: 2019 units x a 193.6 MVA average and a 75/25 substation/step-up split, grown at
+  growth rates whose basis is not stated (T261, T268). Plant pad-mounts: NREL's 2 TW by 2050 spread evenly.
+- **Shunt reactors**: the large power transformer's recipe and value per MVAr, demand at ERCOT's 765 kV MVAr per MVA.
+- **Tariffs into regions other than the US**: none (not collected), so Chinese goods reach Mexico, the allies and
+  the rest of the world duty-free in the model.
+- **Prices as costs**: GOES at DOE's US spot price and at trade unit values elsewhere, so the US and the others are
+  priced on different bases (a spot price against customs values).

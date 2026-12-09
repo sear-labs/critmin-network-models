@@ -95,6 +95,43 @@ Demand sits on curves, not fixed quantities, as in the other networks.
 3. Forward to 2050 on named projects, with build lead times by stage and region.
 4. Scenarios: tariffs, domestic GOES, amorphous cores, a faster Texas buildout.
 
+### Backcast 2023-2024: first run (2026-12-09)
+
+`critmin_net.grid` (`scripts/grid_backcast.py`): the chain on five regions (US, MEX, ALLY, CHN, ROW), inputs from
+`data/grid_backcast/anchors.csv` (sourced rows by id; stand-ins named there and in `GAPS.md`), capacity as given,
+rules of origin on, no calibration. It solves with all demand met. Against the checks no input used:
+
+| Check | Model | Observed |
+|---|---|---|
+| China's GOES output, 2023 | 1,780 kt (its capacity input) | 2,960 kt (G44, SECONDARY) |
+| US GOES imports, 2023 / 2024 | 55 / 0 kt | 32 / 35 kt |
+| Mexico's GOES imports, 2023 | 2 kt | 134 kt, 74 kt from China |
+| US imports of HS 8504.23 (over 10 MVA), 2024, by origin | ROW 88%, ALLY 7%, MEX 6% | ALLY 33%, MEX 24%, ROW 9%, CHN 3% |
+| US imports of HS 8504.21 (distribution), 2024, by origin | ROW 100% | ALLY 47%, MEX 31%, ROW 10%, CHN 3% |
+| US import share, substation and step-up, 2024 | 73% | about 80% (large power transformers) |
+| US import share, distribution, 2024 | 63% | 25-30% |
+| US demand unmet | none | lead times of 2 years (distribution) to 3 (large power) |
+
+What the misses say, each traced to a stand-in rather than tuned away:
+
+- **China sells everywhere but the US.** Section 301 keeps Chinese transformers out of the US, as observed (2-3% of
+  imports), but no tariff into any other region was collected, so China, cheapest, supplies Mexico, the allies and the
+  rest of the world, and the allies make little.
+- **The rest of the world, not Mexico and the allies, serves the US.** Its assembly cost is China's (stand-in) and
+  Mexico's and the allies' the US's (stand-in), so the rest of the world is the cheapest region the US does not tax.
+  Mexico's real advantage (wages, USMCA, plants built for the US market) is not in the inputs. With Mexico assembling
+  little, its GOES imports vanish.
+- **The US distribution import share is twice what is observed** because US distribution capacity (from 2019 unit
+  sales) is below 2023-2024 demand; ERMCO alone made 494,000 units a year (T342).
+- **No shortage appears**, while lead times doubled to tripled: capacity outside the US is its own demand x 1.15, so
+  the world has room. Lead times will need capacity that is sourced, and builds that take time (step 3).
+- **US GOES output is nil**, because the US GOES price input is DOE's spot price and the allies' is a customs unit
+  value: different bases, the US's higher.
+
+The next inputs to source, in order of what they move: assembly cost and capacity in Mexico and the allies; tariffs
+and local-content rules outside the US (the EU, India's quality-control orders, Mexico's own); China's GOES capacity;
+US distribution capacity in 2023-2024. Each is a stand-in now, not a fit.
+
 ## Decisions
 
 - Grid equipment as separate chains on one engine, coupled by fixed demand and iterated; transformers first;

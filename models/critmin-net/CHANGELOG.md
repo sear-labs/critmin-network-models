@@ -23,6 +23,15 @@ version and says why here.
   must add to one. `parts_served(h)`, and `results()["served_parts"]`, give each part's demand served. `combine()`
   unites it like the other keyed options. Off unless used: `h["served"]` keeps its keys, and nothing else moves
   (`tests/test_parts.py`: shares alone reproduce the unsplit objective and price on a toy worked by hand).
+- **`critmin_net.grid`: the transformer chain and its 2023-2024 backcast** (step 2 of `docs/grid-scope.md`).
+  GOES and amorphous ribbon, stacked and wound cores, copper and aluminium conductor, and transformers in tool #6's
+  classes plus shunt reactors, on US, MEX, ALLY, CHN and ROW, with rules of origin and US tariffs as in force. Inputs
+  from `data/grid_backcast/anchors.csv`, new, written by `scripts/grid_backcast_inputs.py` from `grid_2023_2024/`'s
+  rows by id: each input or held-out check with its method (direct, derived, stand-in) and source ids.
+  `grid.solve()` (an LP, capacity as given), `grid.check()` (the model against the checks),
+  `scripts/grid_backcast.py`. No calibration: the first run misses Mexico's and the allies' share of US imports and
+  Mexico's GOES imports, each traced to a named stand-in (`docs/grid-scope.md`, `GAPS.md`). Texas can be a demand
+  part of the US. Nothing else changes; `tests/test_grid.py`.
 
 ## 0.18.0 (2026-12-05)
 
