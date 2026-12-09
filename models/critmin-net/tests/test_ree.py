@@ -150,6 +150,30 @@ def test_forward_solves(inputs, full):
     """The projection solves, holds China's mines to the quota and Myanmar's to 2024's output, keeps each named project
     within its capacity and first year and each existing mine within its brownfield room (PRELIMINARY)."""
     o = R.forward(inputs, scenario='STEPS')
+    assert o["status"] == 2 and not o["unmet"]
+    taken = {y: sum(o["magnet_taken"].get((g, y), 0.0) for g in R.GRADES) for y in (2030, 2040)}
+    iea = {y: sum(o["magnets"][g, y] for g in R.GRADES) for y in (2030, 2040)}
+    assert all(0.5 * iea[y] < taken[y] <= 1.05 * iea[y] for y in taken)     # on the curve, near IEA's quantity
+    nd = [o["price"][('separate', 'NdPr'), 'US', y] for y in (2028, 2034, 2040)]
+    assert nd[0] < nd[1] < nd[2]                                              # not flat: greenfield gets dearer
+    for g in ('NdPr', 'Dy'):                                                  # no year-to-year swings (stocks carried;
+        p = [o["price"][('separate', g), 'US', y] for y in range(2025, 2041)]     # Tb falls once magnets have switched)
+        assert all(0.75 < b2 / b1 < 1.33 for b1, b2 in zip(p, p[1:])), (g, [round(x) for x in p])
+    b = R.solve(inputs, pad=True)                                             # substitution closed in the observed years
+    for g in ('NdPr', 'Dy', 'Tb'):
+        assert abs(o["price"][('separate', g), 'US', 2024] / b["price"][('separate', g), 'US', 2024] - 1) < 0.02
+    sub, mag = inputs["substitution"], o["magnets"]                          # switching built up at its rate
+    for route in ('tb_for_dy', 'dy_for_tb'):
+        q = [o["alloy_routes"].get((route, y), 0.0) for y in range(2024, 2041)]
+        cap = [sub["rate"] * sum(mag[g, y] for g in R.GRADES) / (1 - inputs["magnet_loss"]) for y in range(2025, 2041)]
+        assert q[0] < 1e-6 and all(q2 - q1 <= c + 1e-6 for q1, q2, c in zip(q, q[1:], cap))
+
+
+@pytest.mark.solver
+def test_forward_longer_mine_leads_solve(inputs):
+    """Longer mine leads keep early projected years on starting capacity, within each mine's ceiling (Myanmar's is
+    its 2024 output)."""
+    o = R.forward(inputs, scenario='STEPS', lead={'ree_mine': 8})
     assert o["status"] == 2
     later = {k: v for k, v in o["mined"].items() if k[2] > 2024}
     assert max(sum(v for (d, r, y), v in later.items() if r == 'CHN' and y == t) for t in range(2025, 2041)) <= 270 + 1e-6
@@ -175,6 +199,46 @@ def test_projects_are_read(inputs):
         assert v['opex'] > 0 and (v['kind'] == 'committed') == (v['capex'] == 0.0), n
     assert {n for n in P if n.startswith('new_')} == {f"new_{t}" for t in R.GREENFIELD_TYPES}
     assert all(r not in ('CHN', 'MMR') for rs in R.greenfield_where().values() for r in rs)
+
+
+def test_greenfield_curve_rises(inputs):
+    """Greenfield mines get dearer the more are built: the studied projects' cost curve slopes up, its blocks' adders
+    start near nothing and rise, and the last block is open."""
+    g = inputs["gf_curve"]
+    assert 0 < g["b"] < 1 and g["Qn"] > 0 and g["P"] > 0
+    adders = [a for _, a in g["blocks"]]
+    assert adders[0] < 0.05 * g["P"] and all(b2 > b1 for b1, b2 in zip(adders, adders[1:]))
+    assert g["blocks"][-1][0] is None
+
+
+def test_magnet_elasticity_is_short_run(inputs):
+    """Magnet demand's elasticity: Shojaeddini et al.'s short-run Nd, Pr, Dy and Tb, averaged (-0.125)."""
+    assert abs(inputs["magnet_elasticity"] - (-0.07 - 0.14 - 0.11 - 0.18) / 4) < 1e-9
+
+
+def test_carry_costs_capital_on_observed_price(inputs):
+    """Oxide stocks between projected years cost the battery horizon's RATE on each oxide's mean 2023-2024 price,
+    and are off unless asked for."""
+    from critmin_net.horizon import RATE
+    _, _, bkw = R.network(inputs, years=R.FORWARD_YEARS, carry=True)
+    sp, po = bkw["stockpile"], inputs["oxide_price"]
+    assert sp["stages"] == ['separate'] and sp["hold_share"] == 0 and sp["from_year"] == max(R.YEARS) + 1
+    for o in ('NdPr', 'Dy', 'Tb'):
+        assert abs(sp["hold_unit"][('separate', o)] - RATE * (po[o, 2023] + po[o, 2024]) / 2) < 1e-9
+    assert "stockpile" not in R.network(inputs, years=R.FORWARD_YEARS)[2]
+
+
+def test_substitution_from_smith(inputs):
+    """Smith 2018's elicited curve: ratios from the Tb prices asked over the reference Dy price, shares of the 3.2 wt%
+    heavy rare earth, rising; the build-up is the first block over five years; blocks for both routes are priced from
+    nothing up, and the last is closed."""
+    sub = inputs["substitution"]
+    assert [round(r, 2) for r, _ in sub["points"]] == [2.2, 1.65, 1.1, 0.55]
+    sh = [z for _, z in sub["points"]]
+    assert sh[0] == 0 and all(b > a for a, b in zip(sh, sh[1:])) and abs(sub["rate"] - 0.3 / 3.2 / 5) < 1e-12
+    for route in ('tb_for_dy', 'dy_for_tb'):
+        bl = R.substitution_blocks(sub, 0.05, route)
+        assert bl[0][1] == 0 and all(b[1] > a[1] for a, b in zip(bl, bl[1:])) and bl[-1][0] is None
 
 
 def test_projects_off_by_default(inputs):

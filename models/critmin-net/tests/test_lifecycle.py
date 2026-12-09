@@ -520,6 +520,23 @@ def test_pools_share_capacity_across_routes():
         _solve_h(net, params, pools=[{a: 1.0, ('refine', 'bm', 'Li', 'CHN'): 1.0}])
 
 
+def test_group_limit_and_ramp():
+    """Unreleased. US cells are cheaper than China's, so the US makes all it may: a group ceiling holds it to 3 GWh in
+    2023, and a ramp of 2 GWh a year lets it grow to 5, 7 and 9; the first year has no ramp of its own. Both are
+    on the nodes' summed output, so they bind on pooled nodes too."""
+    net, params = toy()
+    for p in net["processes"]:
+        if p[0] == 'cell':
+            for y in Y:
+                net["cost"]['cell'][0][p[1:] + ('CHN', y)] = 1.5
+    nodes = [p + ('US',) for p in net["processes"] if p[0] == 'cell']
+    m, h = _solve_h(net, params, group_limits=[(nodes, {2023: 3.0})], ramp=[(nodes, {y: 2.0 for y in Y})])
+    assert m.Status == gp.GRB.OPTIMAL
+    assert [round(sum(h["prod"][n, y].X for n in nodes), 6) for y in Y] == [3.0, 5.0, 7.0, 9.0]
+    m, h = _solve_h(net, params, group_limits=[(nodes, {2023: 3.0})])
+    assert sum(h["prod"][n, 2024].X for n in nodes) > 9.0
+
+
 # ---- 0.13.0: a process's own lead, capacity ceilings, reserves over several nodes
 
 def test_process_lead_ceiling_and_pooled_reserves():

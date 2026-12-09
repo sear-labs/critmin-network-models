@@ -43,8 +43,8 @@ regions. The regional calibration, the battery network and everything since are 
 One engine for supply-chain networks passed as data, solved as a mixed-integer or linear program in gurobipy:
 regions, trade arcs, capacity built after a lead time, costs, demand, policy and shocks
 ([`src/critmin_net/network.py`](src/critmin_net/network.py)). The battery network (`battery.py`) and its projection
-to 2040 (`horizon.py`) are built on it; other networks (rare earths, energy equipment) are planned on the same
-engine.
+to 2040 (`horizon.py`) are built on it. A rare-earths and magnets network (`ree.py`, PRELIMINARY) runs on it too:
+**[docs/ree.md](docs/ree.md)** explains it and how to add a scenario. Energy equipment is planned on the same engine.
 
 - **Every number is sourced** (`src/critmin_net/data/`, one row per number with its source). Where a number is an
   assumption of ours, the code and the data say so.

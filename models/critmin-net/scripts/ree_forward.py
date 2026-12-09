@@ -1,10 +1,11 @@
 """The rare-earths network projected to 2040 (ree.forward()) under a small scenario set. PRELIMINARY, and not yet a
 projection to report: see forward()'s docstring (nothing calibrated; mines grow by a partial list of named projects,
-brownfield room and greenfield mines at the studied projects' median costs; Dy and Tb substitute in magnets).
+brownfield room and greenfield mines on a rising cost curve; Dy and Tb substitute in magnets; magnet demand on
+demand curves through IEA's quantities).
 
 Scenarios (SCENARIOS): IEA's STEPS, APS and NZE magnet demand with China's mines held to the 2024 quota; STEPS with
 no quota; STEPS with Myanmar's mines cut to half from 2026 and to none from 2028; STEPS_open, the earlier open build
-(mines anywhere their ore type is, at one capex; no substitution), for comparison. Each writes
+(mines anywhere their ore type is, at one capex; no substitution; fixed demand), for comparison. Each writes
 results/ree_forward/<name>.csv (long: scenario, kind, key, region, year, value) and a row of summary.csv. Each
 solve takes about ten seconds; --jobs runs them in parallel. Needs a full Gurobi licence.
 
@@ -28,7 +29,7 @@ SCENARIOS = {
     "NZE": dict(scenario="NZE"),
     "STEPS_noquota": dict(scenario="STEPS", china_quota=False),
     "mmr_cut": dict(scenario="STEPS", mmr={2026: 0.5, 2028: 0.0}),
-    "STEPS_open": dict(scenario="STEPS", projects=False, substitute=False),
+    "STEPS_open": dict(scenario="STEPS", projects=False, substitute=False, magnet_curves=False, carry=False),
 }
 PRICES = [('separate', 'NdPr'), ('separate', 'Dy'), ('separate', 'Tb'), ('magnet', 'ev'), ('magnet', 'wind'),
           ('magnet', 'other')]

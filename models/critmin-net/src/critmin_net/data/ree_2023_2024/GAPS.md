@@ -36,9 +36,12 @@ stand-in is a **placeholder**: `ree.py` names it in a comment and a test, and a 
 - **Brazil (Serra Verde).** USGS 560 t (2024) against Brazil ANM's 150 t TREO in concentrate (seen only in search
   text; the ANM file was too large to open). USGS is used; ROW is small either way.
 - **Brazil reserves** in MCS 2026 read 11 Mt, down from 21 Mt; not checked against the official PDF.
-- **Dy and Tb prices for 2025** (costs_prices_policy.csv D22-D23) come from search-engine text of the MCS 2026
-  Heavy chapter. The independent check confirmed the 2024 values in that chapter (D20-D21) in the official PDF;
-  D22-D23 were not in its sample.
+- **Dy and Tb prices for 2025** (costs_prices_policy.csv D22-D23) were first taken from search-engine text of the
+  MCS 2026 Heavy chapter; on 2026-12-08 they were read from the official PDF and confirmed (verification.csv).
+- **How fast magnet output can swap Dy and Tb.** How far is Smith 2018's expert elicitation (C484-C490), five
+  experts on one reference magnet, read from a figure; how fast is not published. The network builds switching up
+  by the curve's first block over the experts' five years (1.9% of a grade's alloy a year), and Tb's price is
+  sharp in that rate (docs/ree.md).
 
 ## Looked for, not found (no rows, and the network does without)
 

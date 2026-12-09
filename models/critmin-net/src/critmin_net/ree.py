@@ -161,10 +161,11 @@ AUD_USD = 0.6532                                 # FY25 average, Lynas Annual Re
 CAD_USD = 1 / 1.3978                             # 2025 average, Bank of Canada (FXUSDCAD annual; the check of 2026-12-08)
 PROJECTS = {                                     # each row's status row in the comment
     'kangankunde': dict(kind='committed', region='ROW', deposit='monazite', shares=dict(NdPr='E327'),
-                        cap=('E321', '*E634'), start='E322'),                              # E323
+                        cap=('E321', '*E634'), start='E322', opex=('E638', 'USD')),        # E323
     'nolans': dict(kind='committed', region='ALLY', deposit='monazite', shares=dict(NdPr='E33'),
                    cap=('E632', 'E33'), start='E30'),                                      # E29
-    'pela_ema': dict(kind='committed', region='ROW', deposit='ionic_lree', cap='E124', start='E124'),   # E126
+    'pela_ema': dict(kind='committed', region='ROW', deposit='ionic_lree', cap='E124', start='E124'),   # E126; its
+    # one published cash cost (E639) is a ramp-up year's, 138 t sold, so it takes the clays' median
     'longonjo': dict(kind='committed', region='ROW', deposit='monazite', shares=dict(NdPr='E240'),
                      cap=('E232', 'E240'), start='E236'),                                  # E237
     'caldeira': dict(kind='studied', region='ROW', deposit='ionic_lree',
@@ -209,11 +210,74 @@ EXPAND_SHARE = 0.5
 # operating cost), after the region's mine lead, with the median of its ore type's projects' oxide
 # shares (the ore type's own where no project gives them). Not Bayan Obo's or Mt Weld's, which are single deposits.
 GREENFIELD_TYPES = ('monazite', 'bastnaesite', 'ionic_lree', 'ionic_hree')
+# Greenfield mines get dearer the more are built. The studied projects, in order of all-in cost (operating cost plus
+# capital annualised by the battery horizon's CRF, USD per kg REO), trace a cost curve A x Q^b over their cumulative
+# capacity Q (greenfield_curve(): b fitted in logs across the projects, each at the middle of its own capacity). Past
+# them, greenfield output g in a year, every ore type and region together, adds P x (((Qn + g) / Qn)^b - 1) per kg
+# to each greenfield mine's own cost (Qn the studied projects' capacity, P their median all-in cost): the next mine
+# costs what the curve says the next study would. In blocks of GF_STEP x Qn, GF_BLOCKS of them, then open.
+GF_STEP, GF_BLOCKS = 0.1, 50
+# Magnet demand in projected years (forward(magnet_curves=True)) sits on a demand curve, as the battery horizon's end
+# uses do: IEA's outlook quantity is taken at the observed years' magnet price (the backcast's, by grade and region,
+# the mean of 2023 and 2024), more at a lower price and less at a higher one, with the short-run price elasticity of
+# demand for the magnet elements, the unweighted mean of Shojaeddini et al. 2025's Nd, Pr, Dy and Tb (C450, C452, C454,
+# C456: -0.07, -0.14, -0.11, -0.18; -0.125), as the IMF's WP/2026/072 averages the same four (C480, which prints
+# -0.15). Short run, one year, because each year's curve answers that year's price alone, with no lag; the long-run
+# values (C451, C453, C455, C457, mean -0.59) would answer a lasting price and cut 2040's demand by a third. With a
+# fixed demand and a shortage penalty (5x China's cost) instead, demand went unmet once greenfield costs rose past the
+# penalty, and the last year, which may leave none unmet, built for the whole horizon's shortfall.
+MAGNET_ELASTICITY_ROWS = ('C450', 'C452', 'C454', 'C456')
+# Oxide stocks carried between projected years (network(carry=True), forward()'s default): anyone may hold separated
+# oxides from one year to the next, at a cost a year of the cost of capital (the battery horizon's RATE, 8%, the rate
+# that annualises capex) on the oxide's observed price (the mean of 2023 and 2024, PRICE_ROWS); storing a compact
+# oxide costs little beyond the money tied up, and nothing is added for it. Without stocks, each year's prices answered
+# that year alone: in the three years before new mines could open (2025-2027), Dy and Tb ran short and, mined together
+# with NdPr, took all the mines' cost, so NdPr fell to 10 USD per kg in 2027 and Dy rose to 1,929. Stocks are held
+# with perfect foresight, so they are an upper bound on what holders would do; none is held at the start and the last
+# year may draw them all (nothing is worth anything after it).
+CARRY_STAGES = ['separate']
 # Dy for Tb in magnets: 1 kg of Tb gives the coercivity of TB_PER_DY kg of Dy, by grain-boundary diffusion at 0.4 wt%
 # (Durgun et al. 2025, doi:10.1002/adem.202501145, p.3: 568 against 348 kA/m; the ratio is ours). network(substitute=
 # True) adds two alloy routes per grade beside the published mix: Tb in place of the Dy, and Dy in place of the Tb, the
 # rest NdPr, from the first projected year.
 TB_PER_DY = 568.0 / 348.0
+# How far and how fast magnets switch (network(substitute=True)). Smith 2018 (PhD thesis, Ch. 3) asked magnet experts
+# for a reference magnet's Tb content five years after a sustained change in Tb's price, Dy fixed at $250/kg (C484-C490):
+# about 0 at a Tb/Dy price ratio of 2.2, 0.3 wt% at 1.65, 1.4 at 1.1 and 2.2 at 0.55, of about 3.2 wt% heavy rare earth
+# (read as the share of a grade's alloy switched, 1:1 by weight). Each route gets that curve as a cost curve on the
+# share of each grade's alloy it makes (substitution_blocks(): a block switches once the price ratio passes the point
+# that ends it, priced at the reference Dy price), mirrored about TB_PER_DY for Tb replaced by Dy, which the elicitation
+# did not ask. And switching is a build-up, as a plant would be: each route's share may grow by at most a rate a
+# year (substitution()'s): the first block of the curve (0.3/3.2, what switches by a ratio of 1.65) over the
+# elicitation's five years (1.9% a year). Without the build-up, magnets switched at once and held Tb at about 1.4
+# times Dy's price in every year, against 2.1-5.4 in USGS's prices for 2016-2025 while China's Tb/Dy output stayed at
+# 0.16-0.18 in 2020-2025 (B128-B139). With it, Tb is dear while magnets switch (2025-2027) and returns to about 1.4 times Dy once
+# they have; the near years are dearer than 2025's observed price (no stocks are held at the start).
+SUB_POINTS = (('C484', 550.0), ('C485', 413.0), ('C486', 275.0), ('C487', 138.0))   # (row, the Tb price asked)
+SUB_DY_PRICE, SUB_HRE, SUB_HORIZON = 'C488', 'C489', 'C490'
+
+
+def substitution(c=None):
+    """dict(points=[(Tb/Dy price ratio, share of a grade's alloy switched)], p_ref (USD/kg Dy), rate (share a year)),
+    from Smith 2018's elicitation (TB_PER_DY's notes)."""
+    c = _read("demand.csv") if c is None else c
+    p_ref, hre = _num(c, SUB_DY_PRICE), _num(c, SUB_HRE)
+    pts = [(tb / p_ref, _num(c, i) / hre) for i, tb in SUB_POINTS]
+    return dict(points=pts, p_ref=p_ref, rate=pts[1][1] / _num(c, SUB_HORIZON))
+
+
+def substitution_blocks(sub, content, route):
+    """[(share of the grade's alloy, USD per kg alloy)] for one route: block k is the share switched between two
+    of the elicited points, at the saving that makes switching worth it at the ratio midway between them: per kg of
+    alloy, the displaced metal's content times the reference Dy price times (1 - ratio / TB_PER_DY) for Tb in place
+    of Dy, or (TB_PER_DY^2 / ratio - TB_PER_DY) for Dy in place of Tb (the mirror). Beyond the last point, none."""
+    R_, out = TB_PER_DY, []
+    for (r0, s0), (r1, s1) in zip(sub["points"], sub["points"][1:]):
+        rm = (r0 + r1) / 2
+        f = (1 - rm / R_) if route == 'tb_for_dy' else (R_ * R_ / rm - R_)
+        out.append((s1 - s0, content * sub["p_ref"] * max(0.0, f)))
+    out.append((None, 1e4))
+    return out
 
 
 def _read(name):
@@ -395,12 +459,14 @@ def load():
     anchor = {s: {o: (sum(stock[s][o, y] for y in YEARS) / len(YEARS), sum(price[o, y] for y in YEARS) / len(YEARS))
                   for o in OXIDES[:-1]} for s in stock}
     proj, sepp = projects(dist=dist)
+    gfc = greenfield_curve(proj)
     return dict(mine=mine, dist=dist, crack_rec=rec, sep_rec=sep_rec, crack_obs=crack, sep_obs=sep, shares=shares,
-                projects=proj, sep_projects=sepp,
+                projects=proj, sep_projects=sepp, gf_curve=gfc, substitution=substitution(c),
                 magnets=magnets, direct=direct, rshare=rshare, split=split, ndpr_el=ndpr_el,
                 magnet_loss=loss, into=into, recycle_rec=rr, costs=costs(d, a), made_obs=made_obs, stock=stock,
                 stock_anchor=anchor, oxide_price=price, costs_reg=costs_reg, sep_cap_chn=sep_cap_chn,
-                capex=capex(d, c, a), mine_reg=reg)
+                capex=capex(d, c, a), mine_reg=reg,
+                magnet_elasticity=sum(_num(c, i) for i in MAGNET_ELASTICITY_ROWS) / len(MAGNET_ELASTICITY_ROWS))
 
 
 def projects(e=None, dist=None):
@@ -469,6 +535,24 @@ def projects(e=None, dist=None):
     sepp = {n: dict(region=r, cap=_num(e, c) / 1000, start=start(t), total=tot)
             for n, (r, c, t, tot) in SEP_PROJECTS.items()}
     return out, sepp
+
+
+def greenfield_curve(proj, crf=None):
+    """dict(b, Qn, P, blocks): the studied projects' cost curve (GREENFIELD_TYPES' notes): b, the slope of log
+    all-in cost on log cumulative capacity; Qn, their capacity, kt REO a year; P, their median all-in cost, USD per kg
+    REO; blocks, [(size, adder)] for build()'s cost_curve on greenfield output."""
+    if crf is None:
+        from .horizon import CRF as crf
+    st = sorted((v['opex'] + v['capex'] * crf, v['cap']) for v in proj.values() if v['kind'] == 'studied')
+    cost = np.array([c for c, _ in st])
+    size = np.array([k for _, k in st])
+    mid = np.cumsum(size) - size / 2
+    b = float(np.polyfit(np.log(mid), np.log(cost), 1)[0])
+    Qn, P = float(size.sum()), float(np.median(cost))
+    step = GF_STEP * Qn
+    blocks = [(step, P * (((Qn + (k + 0.5) * step) / Qn) ** b - 1)) for k in range(GF_BLOCKS)]
+    blocks.append((None, P * (((Qn + GF_BLOCKS * step) / Qn) ** b - 1)))
+    return dict(b=b, Qn=Qn, P=P, blocks=blocks)
 
 
 def greenfield_where():
@@ -590,7 +674,8 @@ def _where(p):
 
 
 def network(inputs, years=None, demand_source=DEMAND_SOURCE, capex=None, crf=None, lead=None,
-            demand=None, policy=None, pad=False, headroom=HEADROOM, stock=True, projects=False, substitute=False):
+            demand=None, policy=None, pad=False, headroom=HEADROOM, stock=True, projects=False, substitute=False,
+            magnet_curve=None, carry=False):
     """(net, params, build options) for build() from the inputs (load()).
 
     years: YEARS and any after them; later years take 2024's costs and capacity, which grows only by building
@@ -613,9 +698,15 @@ def network(inputs, years=None, demand_source=DEMAND_SOURCE, capex=None, crf=Non
       none in the horizon's last year): how a static check measures a shortfall rather than reporting infeasible.
     projects: with capex, mines grow only as named projects (PROJECTS: committed ones from their first year at no
       capital cost, studied ones built at their own), existing mines by EXPAND_SHARE of their 2024 capacity, and
-      greenfield mines at the studied projects' median costs; committed separation plants (SEP_PROJECTS) join their
+      greenfield mines at their ore type's median costs, dearer the more are built (greenfield_curve()); committed
+      separation plants (SEP_PROJECTS) join their
       region's capacity. False (the default): mines are built anywhere their ore type is, without limit, at capex().
-    substitute: the Dy-for-Tb alloy routes (TB_PER_DY), open from the first projected year. Off by default.
+    substitute: the Dy-for-Tb alloy routes (TB_PER_DY), open from the first projected year, on Smith's curve and built
+      up at substitution()'s rate a year (TB_PER_DY's notes). Off by default.
+    magnet_curve: {(('magnet', grade), region, year): (kt REE, USD per kg)}: that demand on a demand curve through the
+      point (MAGNET_ELASTICITY_ROWS), in place of a fixed demand (forward() makes it).
+    carry: oxide stocks carried between projected years (CARRY_STAGES' notes, build()'s
+      stockpile). Off by default; nothing changes in the observed years.
     """
     I = inputs
     PJ = {n: P for n, P in I["projects"].items() if P['region'] or greenfield_where()[P['deposit']]} if projects else {}
@@ -630,6 +721,7 @@ def network(inputs, years=None, demand_source=DEMAND_SOURCE, capex=None, crf=Non
     def b(y):
         return y if y in YEARS else max(YEARS)
     C, CR = I["costs"], I.get("costs_reg", {})
+    curve_m = {}
     net["losses"] = {('crack', d, f"mrec_{d}"): 1.0 - crec[d] for d in DEP}
     net["losses"]['magnet'] = I["magnet_loss"]
     # what each stage needs, for sizing capacity: magnet demand back through scrap to alloy and metal
@@ -689,12 +781,12 @@ def network(inputs, years=None, demand_source=DEMAND_SOURCE, capex=None, crf=Non
                 elif projects and s == 'ree_mine' and n[1] in DEPOSITS:     # brownfield room on existing mines
                     room = 0.0 if r == 'MMR' else EXPAND_SHARE         # Myanmar: held at its 2024 output
                     cap_max[n] = {y: (OPEN if y in YEARS else (1 + room) * init_cap[n][max(YEARS)]) for y in Y}
+                    init_cap[n] = {y: min(v, cap_max[n][y]) for y, v in init_cap[n].items()}   # a mine lead past
+                    # the observed years holds starting capacity in early projected years: within the ceiling
                 elif projects and s == 'ree_mine' and PJ[n[1]]['region']:   # a named project, from its first year
                     P = PJ[n[1]]
                     y0 = P['start'] or max(YEARS) + 1 + _lead(lead, s, r)
                     cap_max[n] = {y: (P['cap'] if y >= y0 else 0.0) for y in Y}
-                if substitute and s == 'alloy' and n[1] != 'metals':
-                    cap_max[n] = {y: (0.0 if y in YEARS else OPEN) for y in Y}
             if s in ('crack', 'metal', 'alloy', 'magnet'):
                 pools.append({n: 1.0 for n in nodes if r in _where(n[:-1])})
             elif s == 'separate':                          # on an REO-fed basis: NdPr out over its yield
@@ -749,6 +841,10 @@ def network(inputs, years=None, demand_source=DEMAND_SOURCE, capex=None, crf=Non
                 dem[('separate' if o == 'NdPr' else 'use', o), r, y] = I["direct"][demand_source][o, b(y)] * rs[r]
     for k, v in (demand or {}).items():
         dem[k] = v
+    for k, (q, V) in (magnet_curve or {}).items():        # demand on a curve, none fixed
+        dem[k] = 0.0
+        if q > 0 and V > 0:
+            curve_m[k] = CV.demand_blocks(q, V, I["magnet_elasticity"])
     curve = {}
     if stock:
         for y in Y:
@@ -784,6 +880,36 @@ def network(inputs, years=None, demand_source=DEMAND_SOURCE, capex=None, crf=Non
             net["lead"][q] = 0                             # a named project: its first year is cap_max's
         params["observed_to"] = max(YEARS)
     bkw = dict(pools=pools, limits=limits, tariffs=dict(NO_CHINA))
+    if substitute:                                         # Dy and Tb swapped in magnets: closed in the observed
+        sub, cc = I["substitution"], list(bkw.get("cost_curve", []))   # years (pooled, so capacity cannot close
+        A = {}                                             # them), on Smith's curve, built up at its rate
+        for (g, r, y), v in {**(demand or {}), **{k: q for k, (q, _) in (magnet_curve or {}).items()}}.items():
+            if g[0] == 'magnet':
+                A[g[1], y] = A.get((g[1], y), 0.0) + v / (1 - I["magnet_loss"])
+        gl, rp = [], []
+        for g in GRADES:
+            rec = net["recipe"][('alloy', 'metals', g)]
+            for route, el in (('tb_for_dy', 'Dy'), ('dy_for_tb', 'Tb')):
+                nodes = [n for n in init_cap if n[:3] == ('alloy', route, g)]
+                gl.append((nodes, {y: 0.0 for y in Y if y in YEARS}))
+                ys = [y for y in Y if y > max(YEARS)]
+                rp.append((nodes, {y: sub["rate"] * A.get((g, y), alloy_in[g, y]) for y in ys}))
+                bl = substitution_blocks(sub, 1.0 / rec[('metal', el)], route)
+                for y in ys:
+                    a = A.get((g, y), alloy_in[g, y])
+                    cc.append((nodes, y, [(None if z is None else z * a, v) for z, v in bl]))
+        bkw.update(group_limits=gl, ramp=rp, cost_curve=cc)
+    if carry and max(Y) > max(YEARS):                      # oxide stocks between projected years
+        from .horizon import RATE
+        po = I["oxide_price"]
+        bkw["stockpile"] = dict(regions='all', stages=list(CARRY_STAGES), hold_share=0.0, from_year=max(YEARS) + 1,
+                                end_at_least_start=False,
+                                hold_unit={(CARRY_STAGES[0], o): RATE * sum(po[o, y] for y in YEARS) / len(YEARS)
+                                           for o in OXIDES[:-1]})
+    if projects and capex is not None:                     # greenfield mines dearer the more are built
+        gf = [n for n in init_cap if n[0] == 'ree_mine' and n[1].startswith('new_') and n[-1] in _where(n[:-1])]
+        bkw["cost_curve"] = bkw.get("cost_curve", []) + [(gf, y, list(I["gf_curve"]["blocks"])) for y in Y if y > max(YEARS)]
+    curve.update(curve_m)
     if curve:
         bkw["demand_curve"] = curve
     return net, params, bkw
@@ -842,9 +968,10 @@ def solve(inputs=None, env=None, **kw):
                 if n[1].startswith('swarf'):
                     out["recycled"][g[1], y] = out["recycled"].get((g[1], y), 0.0) + k * x
     out["unmet"] = {k: v.X for k, v in h["short"].items() if v.X > 1e-6}
-    out["stocked"] = {}                                    # bought by the stock curves (network(stock=))
-    for (g, r, y, k), v in h["served"].items():
-        out["stocked"][g[1], y] = out["stocked"].get((g[1], y), 0.0) + v.X
+    out["stocked"], out["magnet_taken"] = {}, {}          # bought by the stock curves (network(stock=)); magnets
+    for (g, r, y, k), v in h["served"].items():           # taken on their demand curves (network(magnet_curve=))
+        d = out["magnet_taken"] if g[0] == 'magnet' else out["stocked"]
+        d[g[1], y] = d.get((g[1], y), 0.0) + v.X
     if not m.IsMIP:
         out["price"] = {k: c.Pi for k, c in h["bal_all"].items()}
     return out
@@ -894,7 +1021,7 @@ def outlook(inputs, scenario='STEPS', years=None, demand_source=DEMAND_SOURCE):
 
 
 def forward(inputs=None, env=None, scenario='STEPS', years=None, china_quota=True, mmr=None,
-            lead=None, demand_source=DEMAND_SOURCE, projects=True, substitute=True):
+            lead=None, demand_source=DEMAND_SOURCE, projects=True, substitute=True, magnet_curves=True, carry=True):
     """The network projected to 2040: magnet demand on IEA's outlook (outlook()), the oxides' direct uses flat at
     2024's, capacity built after LEAD at capex() annualised by the battery horizon's CRF, and China's mines held to
     its 2024 quota (china_quota; 270 kt REO, A98: the 2025 quota was not published, so the output ceiling stays).
@@ -903,13 +1030,15 @@ def forward(inputs=None, env=None, scenario='STEPS', years=None, china_quota=Tru
 
     Regions differ only by their sourced costs, capacities and policies: nothing is calibrated (the module's notes).
 
-    projects (network()'s, on by default): mines grow by named projects, brownfield room and greenfield mines at
-    the studied projects' median costs; substitute (on): Dy for Tb in magnets. projects=False, substitute=False is
-    the earlier open build, for comparison.
+    projects (network()'s, on by default): mines grow by named projects, brownfield room and greenfield mines on a
+    rising cost curve (greenfield_curve()); substitute (on): Dy for Tb in magnets. projects=False, substitute=False is
+    the earlier open build, for comparison. magnet_curves (on): magnet demand on demand curves through IEA's
+    quantity at the backcast's mean 2023-2024 magnet price (MAGNET_ELASTICITY_ROWS' notes); False: fixed, with
+    unmet demand at the shortage penalty. carry (on): oxide stocks carried between years (network()'s).
 
-    PRELIMINARY, not yet a projection to report: the project list is partial (projects whose capacity has no TREO
-    basis are left out), projects run at full capacity from their first year, reserves are not limited (no named
-    reserve binds by 2040 at its project's capacity), and the substitution ratio is one paper's.
+    PRELIMINARY: the project list is partial (projects whose capacity has no TREO basis are left out), projects run
+    at full capacity from their first year, reserves are not limited (no named reserve binds by 2040 at its project's
+    capacity), the substitution ratio is one paper's, and China's quota and export controls are held at 2024's.
     """
     from .horizon import CRF
     inputs = inputs or load()
@@ -920,8 +1049,17 @@ def forward(inputs=None, env=None, scenario='STEPS', years=None, china_quota=Tru
     policy = {'china_mine_quota': _num(_read("mining.csv"), CHINA_QUOTA_2024) / 1000} if china_quota else {}
     if mmr:
         policy['mmr'] = mmr
+    mc = None
+    if magnet_curves:                                      # the observed years' magnet prices, from the backcast
+        o0 = solve(inputs, env, demand_source=demand_source, pad=True)
+        if "price" not in o0:
+            raise RuntimeError(f"forward: the backcast did not solve (status {o0.get('status')})")
+        V = {(g, r): sum(o0["price"][('magnet', g), r, y] for y in YEARS) / len(YEARS) for g in GRADES for r in REGIONS
+             if all((('magnet', g), r, y) in o0["price"] for y in YEARS)}
+        mc = {k: (q, V.get((k[0][1], k[1]), V.get((k[0][1], 'CHN')))) for k, q in demand.items()}
+        demand = None
     kw = dict(years=Y, demand_source=demand_source, capex=inputs["capex"], crf=CRF, lead=lead, demand=demand,
-              policy=policy or None, projects=projects, substitute=substitute)
+              policy=policy or None, projects=projects, substitute=substitute, magnet_curve=mc, carry=carry)
     out = solve(inputs, env, **kw)
     out.update(scenario=scenario, magnets=mag)
     return out
