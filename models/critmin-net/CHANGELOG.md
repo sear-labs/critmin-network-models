@@ -3,6 +3,98 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
+## Unreleased
+
+- **Rare earths and magnets, PRELIMINARY (`critmin_net.ree`)**: a second network on the engine, from the frozen
+  `data/ree_2023_2024/` inputs. Five deposit types, crack, separation (NdPr one good; Dy, Tb, La, Ce and the rest as
+  co-products), metal, alloy, sintered magnets by grade (EV, wind, other), and swarf recycling, over LLNL's regions
+  plus Myanmar's mines. `solve()` for 2023-2024 on either demand source (IEA's magnet REE or Iluka's NdPr),
+  `forward()` to 2040 on IEA's outlook with named projects, China's mine quota and a Myanmar cut. Nothing else
+  moves: the battery model and its baseline are unchanged.
+- `scripts/ree_check.py` (the network against 2023-2024: USGS mine output, separation and magnet shares, recycling,
+  prices), `scripts/ree_forward.py` (six scenarios), `scripts/hpc/ree_forward.slurm` (one node, PYTHONPATH on its
+  own copy, no install), `tests/test_ree.py` (inputs and projects without a solver; the 2023-2024 backcast and the
+  forward solve with one).
+- **Demand (proposed 2026-12-07, for Jones to confirm): Iluka's consultant average (Adamas, Project Blue, Wood Mackenzie) is the base,
+  read as REE going into magnet making**, with IEA's scenarios for growth only. Checked by NdPr mass balance against
+  USGS ore: Iluka's reading needs 47 kt of primary NdPr metal a year against 56-59 kt supplied (a surplus, as the
+  halving of NdPr prices in 2023-2024 says there was; it is bought by stock buyers, below). IEA's
+  'magnet REE' is all demand for Nd, Pr, Dy and Tb, only 60% of it magnets (C259), and needs 71-94 kt in every
+  reading: it cannot be met from what was mined.
+- **Stock buyers (2026-12-07, Jones: "update the Dy, La and Ce prices")**: each oxide's surplus over its observed
+  use (what the observed mining makes, less magnets' content net of recycling and direct use) is bought on a demand
+  curve (`load()`'s `stock` and `stock_anchor`, `network(stock=True)`, elasticity -0.5 a PLACEHOLDER) through the
+  observed years' mean surplus and mean price, one curve for every year, buying at most at that mean price
+  (stockpiles do not outbid users): NdPr, Dy, Tb, La and Ce in 2023-2024, the co-products Dy, La and Ce in later
+  years. Before, surplus went unused at no value, so Dy, La and Ce priced at nothing and NdPr and Tb carried the
+  whole joint cost. 2024's Dy and Tb prices are MCS 2026's (257, 812). `stock=False` gives the network without them.
+- **Nothing is calibrated (2026-12-08; Jones, 2026-12-07: "never fit to a year ... use curves or equations that use
+  dynamics to get close to real data")**. The first version calibrated 2023 by positive mathematical programming
+  (each mine held at its USGS level, the holds' duals turned into quadratic costs and carried to every year) and
+  held 2024 out; that fits a year, so `calibrate()`, its wedges and `CAL_YEAR` are gone. Each year's facts are
+  inputs: mine output and China's quotas, reported costs, demand. China's mines are held to their quotas (USGS
+  reports China's output as the quota) and Myanmar's to its recorded output, with no headroom; elsewhere capacity is
+  observed output x HEADROOM (1.2), a stand-in where no nameplate is published. Parameters that only observed
+  outcomes give are estimated across both years, never anchored to one: China's processing cost (below), China's
+  separation capacity (its quota times the mean ratio of separation to quota), the stock curves.
+- **Lynas's cost per kg fed, not per kg sold** (a units error): its cost of sales per kg REO sold (D39 2023, D40 2024,
+  each year's) is turned into a cost per kg of Mt Weld REO fed by NdPr's recovered share of the feed over its share
+  of Lynas's sales (46% in FY24, D28's note), about 0.46 kg sold per kg fed, since Lynas cut La and Ce: crack and
+  separate USD 5.6 (2023) and 6.1 (2024) per kg fed, where 14.8 had stood. This one correction is what brings Mt
+  Weld and Mountain Pass into production without wedges.
+- **China's processing cost** (GAPS.md item 6's "inferred from prices"): what Mountain Pass ore was worth as oxides at
+  each year's prices less what China paid for it (MP's realised price), averaged over 2023 (4.3) and 2024 (4.0):
+  USD 4.2 per kg REO fed, in every year.
+- **Australian ore stays out of China**: Lynas's chain is integrated (Mt Weld, Kalgoorlie, Malaysia). Australia's ore
+  is its own deposit type, `mtweld` (Mt Weld's distribution), with a prohibitive tariff into China on it and its
+  concentrate, so the ban follows the ore through other regions; Thailand's 2-4 kt, which does go to China, is
+  kept out with it (a known error).
+- **The backcast (`scripts/ree_check.py`), Iluka's base, model / observed; every number a check, nothing held**:
+  - Mines, kt REO: world 379 / 376 (2023) and 387 / 384 (2024); US 37.7 / 41.6 and 45.9 / 45.5; Australia 23.5 /
+    19.6 and 31.5 / 31.1; China and Myanmar at their quotas and output, as inputs. Australia and ROW sit at their
+    capacity stand-ins.
+  - China's share of separation 91% and 92% (IEA: 91%); of magnets 90% and 99% (92%, 94%).
+  - Prices, USD per kg: NdPr 64 / 75 and 39 / 55 (falls 39% against 27%, levels 14-28% low); La 0.97 / 0.96 and
+    0.72 / 0.97; Ce 1.12 / 1.03 and 0.84 / 1.21; Dy 97 / 330 and 294 / 257; Tb 348 / 1,298 and 1,055 / 812. In 2024
+    Dy and Tb sit at the stock curves' ceiling (the two years' mean price), so those buyers, not the network, set
+    them: the remaining anchor, for Jones to decide.
+  - IEA's demand reading prices NdPr at 138 in both years (75, 55): it cannot be met from what was mined, so Iluka's
+    reading stays the base.
+  - Physical records behind the misses, before any parameter: Iluka's demand is 2024's in both years (2023's would
+    move NdPr's level); the ionic-clay distribution is two unnamed head samples (GAPS.md item 1), which sets Dy and
+    Tb; Dy and Tb per magnet are fixed (no thrifting or substitution).
+- **Forward runs on named projects (2026-12-08; `forward()`'s default, `network(projects=, substitute=)`, both off
+  by default so the backcast is unchanged)**. New frozen input `data/ree_2023_2024/projects.csv` (637 rows, ids E:
+  about 160 projects from company filings, technical reports and exchange announcements, and IEA's outlook by
+  country); every row the network reads checked against its source (55: 50 confirmed, 3 corrected, 2 not found;
+  `verification.csv`). Mines now grow only by:
+  - committed projects (operating, ramping, building or past FID) from their first year at no capital cost:
+    Kangankunde, Serra Verde's Pela Ema, Longonjo, Nolans;
+  - studied projects (DFS or PFS), built from their first year at their own capital and operating cost up to their
+    capacity: Caldeira, Carina, Songwe, Vara Mada, Makuutu, Browns Range, Yangibana, Koppamurra, Wicheeda;
+  - existing mines' brownfield room, half their 2024 capacity (the battery horizon's EXPANSION share); Myanmar held
+    at its 2024 output;
+  - greenfield mines of each ore type outside China and Myanmar, at the median capital and operating cost of that
+    type's studied projects (monazite 55 USD per kg a year and 18 USD per kg; ionic clays 78 and 32), after the
+    region's mine lead.
+  Each project is a deposit of its own with its published NdPr, Dy and Tb shares of TREO (the ore type's sample for
+  the rest): with China's ionic-clay sample, every clay mine was Dy-rich and greenfield clays won everywhere.
+  Separation plants committed for 2027 join their regions: Eneabba, Mountain Pass to 20 kt, Ucore's Louisiana line.
+  Left out, and why, in `PROJECTS`' notes: no TREO basis (Donald, Colossus), unverified (Ngualla), ores the model
+  has no type for (peralkaline and eudialyte).
+- **Dy for Tb in magnets** (`TB_PER_DY`, 1.63 kg of Dy per kg of Tb at equal coercivity: Durgun et al. 2025's
+  grain-boundary diffusion at 0.4 wt%, 568 against 348 kA/m; the ratio is ours, and no peer-reviewed ratio was
+  found): two alloy routes per grade beside the published mix, from the first projected year.
+- **Forward, IEA STEPS, PRELIMINARY**: NdPr about 106 (2028), 134 (2030) and 135 USD per kg after; Dy about 380, Tb
+  about 520. Those are the greenfield mines' costs, so every scenario has the same prices after 2028 and demand moves
+  only quantities. Before new mines arrive, heavy rare earths run short: Dy 1,249 in 2026 and 5.7 kt of magnets
+  unmet in 2026-2027 (25 in NZE, 23 with Myanmar cut). Mines in 2040: allies 182 kt, ROW 124, US 82 (Mountain Pass
+  at its brownfield ceiling), China at its quota. Mountain Pass idles in 2026, with NdPr near 38 (the DoD price
+  floor is not modelled). Kangankunde and Pela Ema, committed, do not run: Kangankunde has no published operating
+  cost and takes the monazite median, which is likely high for a concentrator; Pela Ema takes the clays' median.
+  Greenfield monazite in the allies and in ROW cost the same, so where it lands is a tie. `STEPS_open` keeps the
+  earlier open build for comparison (NdPr 42 to 52, Tb at nothing).
+
 ## 0.18.0 (2026-12-05)
 
 The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:
