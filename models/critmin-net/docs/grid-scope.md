@@ -132,6 +132,83 @@ The next inputs to source, in order of what they move: assembly cost and capacit
 and local-content rules outside the US (the EU, India's quality-control orders, Mexico's own); China's GOES capacity;
 US distribution capacity in 2023-2024. Each is a stand-in now, not a fit.
 
+### Backcast 2023-2024: second run, on the second collection (2026-12-09)
+
+The second collection (1,591 rows, `grid_2023_2024/`) replaces the stand-ins it gives values for (`GAPS.md` lists
+which), and trade costs become route-specific (network.build()'s new `freight`). Still uncalibrated; all demand met.
+
+| Check | First run | Second run | Observed |
+|---|---|---|---|
+| US imports of HS 8504.23, 2024, by origin | ROW 88%, ALLY 7%, MEX 6% | ROW 85%, MEX 11%, ALLY 3% | ALLY 33%, MEX 24%, ROW 9%, CHN 3% |
+| US imports of HS 8504.21, 2024, by origin | ROW 100% | ROW 63%, ALLY 33%, MEX 4% | ALLY 47%, MEX 31%, ROW 10%, CHN 3% |
+| US import share, substation and step-up, 2024 | 73% | 74% | about 80% |
+| US import share, distribution, 2024 | 63% | 100% | 25-30% |
+| Mexico's GOES imports, 2023 | 2 kt | 17 kt | 134 kt |
+| China's GOES output, 2023 | 1,780 kt (capacity) | 1,887 kt | 2,637 kt (S1) |
+
+The sourced costs put China's non-material cost per MVA at 0.23-0.27 of the US's, the rest of the world's at 0.53,
+the allies' at 1.00, and Mexico's at 0.56-0.59 (its pay is 23% of the US's). Section 301 still keeps China out of the
+US, as observed. What the run says:
+
+- **The miss is now capacity, not cost.** China fills its headroom (its own demand x 1.15, a stand-in) and supplies
+  the allies, Mexico and the rest of the world; the allies' plants then sell to the US, and the rest of the world,
+  with India's 400 GVA and little demand of its own, has the most room. US plants, the dearest, stand idle in
+  distribution. In 2023-2024 lead times of two to four years say the world had no such room; plants ran full (Astor
+  99% in 2025, W305 and W341; HD Hyundai 96% of man-hours, A26-A27; TARIL 72% in FY2024-25, W36). Utilisation is in the second collection; plant capacity for most
+  large makers is not.
+- **One cost per region makes every answer all or nothing.** The cheapest region with room takes a class whole; the
+  observed spread across suppliers needs supply curves from plants (and utilities' vendor lists: AEP's approved
+  factories for 230-765 kV units are all in the allies and the US, T512-T515).
+- **Mexico gains** (11% of 8504.23 against 24% observed) from its pay and nearness, held back by capacity: only
+  Virginia Transformer's Chihuahua plants give MVA.
+
+Next, in order: capacity from plants with their utilisation in place of the 1.15 rule, where the rows give it (China's
+leading makers, India's, Turkey's, Korea's); demand outside the US and China (China's demand is its output, exports
+included); then supply curves (structure).
+
+### Backcast 2023-2024: third run, capacity and demand from the third collection (2026-12-10)
+
+The third collection (`national_output.csv`, `makers.csv`, `plant_facts.csv`, `installed_fleet_*.csv`; 2,775
+rows, 359 checked) replaces the two stand-ins the second run's misses traced to (`GAPS.md`). Capacity outside the
+US is output over makers' utilisation, or published plant capacity. Demand outside the US is what grids install:
+fleets' stock change plus retirements, or published gross additions; the median fleet per GW where no fleet is
+published; step-ups from generation added. Still uncalibrated; all demand met.
+
+| GVA, 2023 | US | MEX | ALLY | CHN | ROW | World |
+|---|---|---|---|---|---|---|
+| Demand, second run | 585 | 25 | 230 | 2,075 | 238 | 3,153 |
+| Demand, third run | 585 | 17 | 407 | 1,702 | 695 | 3,405 |
+| Capacity, third run | 238 | 148 | 731 | 2,353 | 1,080 | 4,550 |
+
+World demand, 3,405 GVA in 2023 and 3,791 in 2024, sits above IEA's additions plus replacements (2.4 TVA a year over
+2012-21, 3.5 over 2022-30; 3,153 and 3,268 on a line between) and below capacity at each region's utilisation
+(about 3,900 GVA). China's demand from
+its grid, 1,702 GVA, is 373 GVA under its output (2,075, T485), which would be its net exports: a check, not an input.
+
+| Check | Second run | Third run | Observed |
+|---|---|---|---|
+| US imports of HS 8504.23, 2024, by origin | ROW 85%, MEX 11%, ALLY 3% | ROW 72%, MEX 28% | ALLY 33%, MEX 24%, ROW 9%, CHN 3% |
+| US imports of HS 8504.22, 2024, by origin | | ROW 82%, MEX 18% | MEX 45%, ALLY 29%, ROW 10%, CHN 5% |
+| US imports of HS 8504.21, 2024, by origin | ROW 63%, ALLY 33%, MEX 4% | ROW 100% | ALLY 47%, MEX 31%, ROW 10%, CHN 3% |
+| US import share, substation and step-up, 2024 | 74% | 77% | about 80% |
+| US import share, distribution, 2024 | 100% | 100% | 25-30% |
+| Mexico's GOES imports, 2023 | 17 kt | 47 kt | 134 kt |
+
+What the run says:
+
+- **Data no longer explain the misses.** Every region now has room to spare at its sourced utilisation (world
+  capacity 4,550 GVA, demand 3,405), as the makers' utilisation says (0.76-0.95). Mexico's share of large US imports
+  is right (28% against 24%) and the US import share for large units is close (77% against 80%).
+- **One cost per region still makes every answer all or nothing.** The rest of the world, at 0.53 of the US's
+  non-material cost and with spare room, takes all US distribution imports and US plants stand idle in distribution;
+  the allies, at the US's cost, sell nothing. The observed spread needs cost to rise with output within a region
+  (supply curves from the plants and makers rows) or qualification rules (AEP's approved factories for 230-765 kV
+  units are all in the allies and the US, T512-T515).
+- **The rest of the world's capacity is partly a rule:** beyond India, Russia, Brazil and Turkey it makes its own
+  demand at the median utilisation, which gives it spare room in proportion to its demand.
+
+Next: supply curves by region from the plant and maker rows (cost rising with utilisation), then the check again.
+
 ## Decisions
 
 - Grid equipment as separate chains on one engine, coupled by fixed demand and iterated; transformers first;

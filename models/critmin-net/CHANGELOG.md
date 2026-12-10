@@ -38,6 +38,27 @@ version and says why here.
   US; GOES capacity and output by producer (China's from the China Society for Metals); US plants; freight to the
   first US port by origin. An independent check of 168 rows (166 confirmed, 2 corrected, applied in the rows);
   `GAPS.md` adds what is still missing and where sources disagree. The backcast does not read them yet.
+- **`build(freight=...)`**: an arc's trade cost as a share of the traded good's value, keyed like tariffs
+  (`{(stage, [good,] exporter, importer): share or {year: share}}`), in place of `ship_value_share` there; a year
+  without a share keeps the default. Off unless used (`tests/test_freight.py`: the default share on every arc changes
+  nothing; freight of the default plus t equals a tariff t). `combine()` unites it like tariffs.
+- **The transformer backcast on the second collection**: `scripts/grid_backcast_inputs.py` reads the new files and
+  replaces the stand-ins they give values for (GOES capacity by region, assembly cost outside the US on one price
+  basis, Mexico's by its pay, US distribution capacity, part of Mexico's and the allies' assembly capacity), and adds
+  tariffs into every region and freight into the US by origin; `grid.load()` reads both, `grid.network()` passes
+  freight. `anchors.csv` now 837 rows (642 inputs, 172 stand-ins). Still uncalibrated: the misses move from cost to
+  capacity (`docs/grid-scope.md`, second run).
+- **Grid transformer chain: a third collection of frozen inputs** in `grid_2023_2024/` (2,775 rows in five files,
+  ids N, F, K, Y, Z): national transformer output and utilisation, makers and plants (capacity, staff, floor area);
+  installed transformer fleets and additions by voltage (China's CEC and NEA, KEPCO, TEİAŞ and TEDAŞ, CFE, ONS, CEA,
+  Terna, REE, SEC, NEPRA, Eskom, EVN, PLN and others) and Ember's generation capacity. Independent checks of 359 rows
+  (353 confirmed, 6 corrected, applied in the rows).
+- **The transformer backcast on the third collection**: capacity outside the US is output over makers' utilisation,
+  or published plant capacity, in place of demand x 1.15; demand outside the US is what grids install (published
+  fleets' stock change plus retirements over a 40-year life, or gross additions; the median fleet per GW of
+  generation where no fleet is published; step-ups from generation added), in place of the IEA total less US and
+  Chinese output. China's demand is no longer its output. `anchors.csv` 837 rows (126 stand-ins). Still
+  uncalibrated: the misses now trace to one cost per region (`docs/grid-scope.md`, third run).
 
 ## 0.18.0 (2026-12-05)
 

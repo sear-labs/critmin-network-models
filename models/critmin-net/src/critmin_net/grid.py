@@ -33,8 +33,16 @@ and makes these choices, each because no row gives better:
   * Core-building scrap is nil (no row gives it); GOES's mill yield is in its price.
   * Core shops' capacity is one pool for stacked and wound cores in a region, and wire plants' one pool in kt of
     copper equivalent (a tonne of aluminium conductor carries the current of two of copper: anchors' Al-to-Cu 2.0).
-  * Trade costs are network's default share of the goods' value (2%), as in the other networks; large power
-    transformers cost more to move, which is not represented.
+  * Trade costs (network.build()'s freight): transformers into the US pay freight and insurance as a share of value
+    by origin and class, from US imports' CIF less FOB (Comtrade); every other arc, and steel, cores and conductor,
+    the default 2%. Land routes from Mexico show almost nothing, as in the data: the haul to the border is not in it.
+  * Assembly cost outside the US (second collection): the US adder scaled by each region's non-material cost per MVA
+    against the US's on one price basis (makers' revenue per kVA less core steel and conductor; the US value
+    escalated by its producer price index), China from China XD and TBEA, the rest of the world from India's listed
+    makers and Turkey's Astor, the allies from Japan's large-unit output value. Mexico: the US adder less the labour
+    saved at Mexican pay. Each is in the anchors' notes.
+  * Tariffs into every region: the US's as in force, and the other regions' members' MFN rates (unweighted) with the
+    EU's and China's anti-dumping duties on GOES; preferential rates are not in the rows.
 
 The backcast (solve()) takes 2023 and 2024 with capacity as the inputs give it (nothing is built), and no
 calibration: nothing is held to an observed share, so where the model puts production and trade is its own answer,
@@ -71,7 +79,7 @@ def load(path=None):
     """The network's inputs from the anchors' input rows, with the choices in the module's notes:
     dict(recipe {class: {"core": t/MVA, "conductor": t/MVA}}, amorphous (t ribbon per t GOES core), capacity
     {(key, region, year): units}, cost {(key, region, year): million USD per kt or GVA}, demand {(class, region,
-    year): GVA}, tariffs {(stage, good, exporter, importer): {year: rate}})."""
+    year): GVA}, tariffs and freight {(stage, good, exporter, importer): {year: rate or share}})."""
     a = anchors(path)
     a = a[(a.role == "input") & a.year.isin([str(y) for y in YEARS])]
     val = {(r.key, r.region, int(r.year)): r.value for r in a.itertuples()}
@@ -109,30 +117,44 @@ def load(path=None):
             for c in CLASSES:
                 adder = get(f"assembly_adder_usd_per_mva|{c}", r, y)
                 cost[f"assembly_{c}", r, y] = (adder - recipe[c]["core"] * D111) / 1e3
-    return dict(recipe=recipe, amorphous=am, capacity=cap, cost=cost, demand=demand, tariffs=tariffs(a))
+    return dict(recipe=recipe, amorphous=am, capacity=cap, cost=cost, demand=demand, tariffs=tariffs(a),
+                freight=freight(a))
 
 
 TARIFF_GOODS = {"goes": [('esteel', 'goes')], "cores": [('core', 'stacked'), ('core', 'wound')],
-                "wire_cu": [('winding', 'copper')], **{c: [('transformer', c)] for c in CLASSES if c != 'reactor'}}
+                "wire_cu": [('winding', 'copper')], **{c: [('transformer', c)] for c in CLASSES}}
+
+
+def _by_arc(a, group):
+    """{(stage, good, exporter, importer): {year: value}} from the anchors' rows of a group keyed 'group|good|exp->imp'."""
+    out = {}
+    for r in a[(a.group == group) & a.year.isin([str(y) for y in YEARS])].itertuples():
+        _, good, route = r.key.split("|")
+        exp, imp = route.split("->")
+        if good in TARIFF_GOODS and imp in REGIONS and exp in REGIONS and exp != imp and pd.notna(r.value):
+            for g in TARIFF_GOODS[good]:
+                out.setdefault(g + (exp, imp), {})[int(r.year)] = float(r.value)
+    return out
 
 
 def tariffs(a):
-    """{(stage, good, exporter, 'US'): {year: rate}} from the anchors' tariff rows for the model's years, region by
-    region. Where the anchors give none (a stand-in each): amorphous ribbon pays GOES's rate by origin, reactors
+    """{(stage, good, exporter, importer): {year: rate}} from the anchors' tariff rows for the model's years, arc by
+    arc. Where the anchors give none (a stand-in each): amorphous ribbon pays GOES's rate, reactors into the US
     (HS 8504.50) the substation rates (8504.23), and copper conductor from outside China and aluminium conductor
     nothing (their MFN rates are not in the rows)."""
-    out = {}
-    for r in a[(a.group == "tariff") & a.year.isin([str(y) for y in YEARS])].itertuples():
-        _, good, route = r.key.split("|")
-        exp, imp = route.split("->")
-        if good in TARIFF_GOODS and imp == "US" and exp in REGIONS and pd.notna(r.value):
-            for g in TARIFF_GOODS[good]:
-                out.setdefault(g + (exp, "US"), {})[int(r.year)] = float(r.value)
+    out = _by_arc(a, "tariff")
     for x in REGIONS:
-        for src, dst in ((('esteel', 'goes'), ('esteel', 'amorphous')), (('transformer', 'substation'), ('transformer', 'reactor'))):
-            if src + (x, "US") in out:
-                out[dst + (x, "US")] = dict(out[src + (x, "US")])
+        for m in REGIONS:
+            for src, dst in ((('esteel', 'goes'), ('esteel', 'amorphous')), (('transformer', 'substation'), ('transformer', 'reactor'))):
+                if src + (x, m) in out and dst + (x, m) not in out:
+                    out[dst + (x, m)] = dict(out[src + (x, m)])
     return out
+
+
+def freight(a):
+    """{(stage, good, exporter, importer): {year: share of value}} from the anchors' freight rows (transformers into the
+    US by origin); arcs not given take network's default."""
+    return _by_arc(a, "freight")
 
 
 def sets(inputs):
@@ -211,7 +233,8 @@ def network(inputs, years=None, texas=None):
                   region_share={r: 0.0 for r in REGIONS}, init_cap=init_cap, observed_to=max(Y),
                   ship_value_share=N.SHIP_VALUE_SHARE, shortage_mult=N.SHORTAGE_MULT, build_every=1,
                   no_transship=True)              # rules of origin: no relaying China's goods via Mexico
-    bkw = dict(pools=pools, tariffs={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs["tariffs"].items()})
+    bkw = dict(pools=pools, tariffs={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs["tariffs"].items()},
+               freight={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs.get("freight", {}).items()})
     if texas:
         bkw["demand_parts"] = {(('transformer', c), 'US', y): {'TX': {"share": s}, 'rest_US': {"share": 1.0 - s}}
                                for (c, y), s in texas.items() if y in Y}

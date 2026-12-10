@@ -17,6 +17,21 @@ def test_inputs_load_from_the_anchors():
     assert all(v >= 0 for v in I["demand"].values()) and sum(I["demand"].values()) > 0
     assert I["tariffs"][('transformer', 'distribution', 'CHN', 'US')] == {2023: 0.25, 2024: 0.25}    # Section 301
     assert I["tariffs"][('esteel', 'amorphous', 'CHN', 'US')] == I["tariffs"][('esteel', 'goes', 'CHN', 'US')]
+    assert I["tariffs"][('transformer', 'substation', 'US', 'MEX')] == {2023: 0.0, 2024: 0.0}         # USMCA
+    assert I["tariffs"][('esteel', 'goes', 'ALLY', 'CHN')][2023] > 0.4                                  # China's AD duties
+    assert all(k[0] == 'transformer' and k[3] == 'US' for k in I["freight"])
+    assert all(0 <= v < 0.2 for f in I["freight"].values() for v in f.values())
+
+
+def test_costs_outside_the_us_come_from_the_second_collection():
+    """No region's assembly cost is the US's by rule any more: each is derived, and China's is below the rest."""
+    a = G.anchors()
+    rows = a[(a.role == "input") & a.key.str.startswith("assembly_adder_usd_per_mva|")]
+    assert set(rows[rows.region != "US"].method) == {"derived"}
+    cost = G.load()["cost"]
+    for y in G.YEARS:
+        s = {r: cost["assembly_substation", r, y] for r in G.REGIONS}
+        assert s["CHN"] < s["ROW"] < s["US"] and s["MEX"] < s["US"]
 
 
 def test_inputs_use_no_check_rows():
@@ -24,7 +39,21 @@ def test_inputs_use_no_check_rows():
     a = G.anchors()
     assert set(a.role) == {"input", "check"}
     assert not a.duplicated(["group", "key", "region", "year"]).any()
-    assert set(a[a.role == "check"].group) <= {"trade", "production", "lead_time"}
+    assert set(a[a.role == "check"].group) <= {"trade", "production", "lead_time", "demand"}
+    dc = a[(a.role == "check") & (a.group == "demand")]
+    assert set(dc.key) == {"demand_mva|total"} and set(dc.region) == {"WORLD"}  # the world total checks the regions' sum
+
+
+def test_demand_outside_the_us_is_what_grids_install():
+    """Third collection: network demand outside the US comes from published fleets (ids Y, Z), step-ups from
+    generation added (M298); China's demand is not its output (T485, T486), and no demand input uses trade."""
+    a = G.anchors()
+    d = a[(a.group == "demand") & (a.role == "input") & a.region.isin(["MEX", "ALLY", "CHN", "ROW"])]
+    net = d[d.key.isin(["demand_mva|distribution", "demand_mva|substation"])]
+    assert len(net) == 16 and net.ids.str.contains(r"\b[YZ][0-9]+").all()
+    assert d[d.key.isin(["demand_mva|padmount", "demand_mva|gsu"])].ids.str.contains(r"\bM298\b").all()
+    assert not d.ids.str.contains(r"\bT48[56]\b").any()
+    assert (d[d.key != "demand_mva|total"].value > 0).all()
 
 
 def test_network_hangs_together():
@@ -33,6 +62,7 @@ def test_network_hangs_together():
     assert params["no_transship"] is True and net["lumpy"] is False
     assert len(bkw["pools"]) == 2 * len(G.REGIONS)
     assert len(bkw["demand_parts"]) == len(G.CLASSES) * len(G.YEARS)
+    assert bkw["freight"] and all(k[3] == 'US' for k in bkw["freight"])
 
 
 @pytest.mark.solver

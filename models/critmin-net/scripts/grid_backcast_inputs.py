@@ -1,13 +1,19 @@
 """The transformer chain's backcast inputs and checks (critmin_net.grid), from the frozen rows in
 data/grid_2023_2024/, read by id: writes data/grid_backcast/anchors.csv, one row per (group, key, region, year) with
 its role (input, or a check held out of the inputs), method (direct, derived or stand-in), the row ids used and a
-note saying how. Inputs use no 2023-2024 trade, import shares, prices or lead times; nothing is set to reproduce an
-observed share. Run: python scripts/grid_backcast_inputs.py, then scripts/freeze_raw.py.
+note saying how. Inputs use no 2023-2024 trade, import shares or lead times, and no price but as a cost (revenue per
+kVA from makers' filings, trade unit values of steel); nothing is set to reproduce an observed share. The second
+collection (2026-12-09: plants, capacity and revenue per kVA outside the US, tariffs outside the US, GOES producers,
+freight by origin) replaces the first run's stand-ins where it gives a value. The third (2026-12-10: national output,
+makers and plants; installed transformer fleets and generation capacity) gives capacity outside the US from output
+over utilisation, and demand outside the US from what grids install. Run: python scripts/grid_backcast_inputs.py, then scripts/freeze_raw.py.
 
 critmin-net is built on Erick C. Jones Jr.'s formulation, from an early six-stage lithium prototype by Sara Alavi.
 """
 import csv
 import math
+import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -20,13 +26,27 @@ OUT = str(DATA / "grid_backcast") + "/"
 Path(OUT).mkdir(exist_ok=True)
 rows = pd.concat([pd.read_csv(D + f, dtype=str).fillna("") for f in
                   ["electrical_steel.csv", "cores_wire_components.csv", "transformer_supply.csv",
-                   "demand.csv", "costs_prices_policy.csv"]]).set_index("id")
+                   "demand.csv", "costs_prices_policy.csv", "plants_mexico.csv", "plants_allies.csv",
+                   "plants_row_china.csv", "policy_outside_us.csv", "goes_producers.csv",
+                   "us_plants_freight.csv", "national_output.csv", "makers.csv", "plant_facts.csv",
+                   "installed_fleet_major.csv", "installed_fleet_other.csv"]]).set_index("id")
 
 
 def v(i):
     """value_std of a row as float (first number of a range)."""
     s = rows.loc[i, "value_std"].replace(",", "")
     return float(s.split("-")[0]) if s else float("nan")
+
+
+def vmid(i):
+    """value_std of a row as float, the midpoint of a range."""
+    a = [float(x) for x in rows.loc[i, "value_std"].replace(",", "").split("-")]
+    return sum(a) / len(a)
+
+
+def vnote(i):
+    """the last number in a row's note, for rows whose value is written there (the PPI annual means)."""
+    return float(re.findall(r"[0-9]+(?:\.[0-9]+)?", rows.loc[i, "note"].replace(",", ""))[-1])
 
 
 A = []
@@ -155,112 +175,250 @@ for y in YRS:
     add("demand", "demand_mvar|reactor", "US", y, rea[y] * 1000, "MVAr", "input", "stand-in", "M228;M229;M230",
         f"No US reactor demand row. Rule: ERCOT 765-kV Eastern Backbone ratio (1,500+1,800 MVAr per 26,433 MVA of autotransformers = {mvar_per_mva:.4f} MVAr/MVA; M228-M230) x LPT-type substation MVA ({lptsub[y]*1000:,.0f}). Upper bound: 765-kV lines need far more compensation than 345 kV.")
 
-# ---------------------------------------------------------------- demand (world)
+# ---------------------------------------------------------------- demand (outside the US): what grids install
+# Network transformers (distribution, substation) from published fleets: the year's stock change plus the retirements
+# a fleet of its growth implies, or the gross additions where a grid publishes them. Countries with no published fleet
+# take the median fleet per GW of generation and the median fleet growth. Step-ups (padmount, gsu) from generation
+# added. No trade and no output enter; world demand is checked against IEA's range and against the makers' output.
 def iea(y):
     return 2400 + (3500 - 2400) * (y - 2016.5) / (2026 - 2016.5)
-CHN = {2023: v("T485"), 2024: v("T486")}
-km = dict(US=0.5 + 11.1, EU=0.5 + 10.3, CN=1.6 + 7.8, IN=0.5 + 11.3, W=5.3 + 71.7)
-rest = km["W"] - km["US"] - km["EU"] - km["CN"] - km["IN"]
-ally_km, row_km = km["EU"] + rest / 2, km["IN"] + rest / 2
-ALLYSH = ally_km / (ally_km + row_km)
-MEXSH = 0.05
+
+
+LIFE = 40  # years: grid components (M121), LPT use-life (M98)
+
+
+def ret(g):
+    """retirements per unit of stock, for a fleet grown at rate g over a lifetime: g / (e^(gL) - 1), 1/L at g = 0."""
+    g = min(max(g, 0.0), 0.12)
+    return 1 / LIFE if g < 1e-9 else g / (math.exp(g * LIFE) - 1)
+
+
+EMBER = {"total": "total generation capacity (all sources)", "wind": "wind capacity", "solar": "solar PV capacity"}
+_em = rows[rows.source_title.str.contains("Ember") & rows.good.isin(list(EMBER.values()))]
+
+
+def eid(country, y, s="total"):
+    """the Ember yearly row (installed_fleet_other.csv) for a country's capacity at year end, or None."""
+    m = _em[(_em.country == country) & (_em.good == EMBER[s]) & (_em.year == str(y))]
+    assert len(m) <= 1, (country, y, s)
+    return m.index[0] if len(m) else None
+
+
+def gen(country, y, s="total"):
+    """year-end generation capacity, GW (Ember). Ember has no 2024 row for Turkey: 2023 grown as in 2023 (stand-in)."""
+    i = eid(country, y, s)
+    if i is None:
+        assert y == 2024, (country, y, s)
+        return gen(country, 2023, s) ** 2 / gen(country, 2022, s)
+    return v(i)
+
+
+ALLY_C = ["EU", "Japan", "South Korea", "Canada", "Australia", "United Kingdom"]  # as the tariffs' MEMB["ALLY"]
+REG_C = {"US": ["United States"], "MEX": ["Mexico"], "CHN": ["China"], "ALLY": ALLY_C}
+
+
+def gen_r(r, y, s="total"):
+    """a region's generation capacity, GW; ROW is the world less the other four."""
+    if r == "ROW":
+        return gen("World", y, s) - sum(gen_r(q, y, s) for q in REG_C)
+    return sum(gen(c, y, s) for c in REG_C[r])
+
+
+def gids(r, y):
+    return ";".join(i for i in (eid(c, k) for c in (REG_C.get(r, []) + (["World"] + sum(REG_C.values(), []) if r == "ROW" else [])) for k in (y - 1, y)) if i)
+
+
+cn_g24 = float(re.search(r"增长([0-9.]+)%", rows.loc["Y116", "note"]).group(1)) / 100   # NEA: 35 kV+ capacity +6.7% in 2024
+cn_d22 = v("Y122") / (v("Y122") / v("Y120")) ** (1 / 4)                                 # 2022 between 2019 and 2023
+HV_SH = v("Y117") / v("Y116")   # China 2024 (NEA, one report): 220 kV+ public over 35 kV+ substation capacity
+# (Ember country, region, class, year-end stock MVA by year, gross additions MVA by year, coverage multiplier,
+#  long-run growth if a longer series gives it, row ids, what it is)
+FLEET = [
+    ("China", "CHN", "substation", {2022: v("Y52"), 2023: v("Y53"), 2024: v("Y53") * (1 + cn_g24)}, {}, 1.0,
+     (v("Y53") / v("Y49")) ** (1 / 4) - 1, "Y49;Y52;Y53;Y116", "CEC yearbook 35 kV+ (AC and DC); 2024 = 2023 x NEA's +6.7%"),
+    ("China", "CHN", "distribution", {2022: cn_d22, 2023: v("Y122"), 2024: v("Y124")}, {}, 1.0,
+     (v("Y124") / v("Y120")) ** (1 / 5) - 1, "Y120;Y122;Y124", "NEA 10 kV users' transformer capacity; 2022 interpolated 2019-2023 (stand-in)"),
+    ("South Korea", "ALLY", "substation", {2022: v("Y201") + v("Y202") + v("Y203"), 2023: v("Y205") + v("Y206") + v("Y207"),
+     2024: v("Y209") + v("Y210") + v("Y211")}, {}, 1.0, None, "Y201;Y202;Y203;Y205;Y206;Y207;Y209;Y210;Y211", "KEPCO 765/345/154 kV"),
+    ("South Korea", "ALLY", "distribution", {2022: v("Y232"), 2023: v("Y234"), 2024: v("Y236")}, {}, 1.0,
+     (v("Y236") / v("Y218")) ** (1 / 9) - 1, "Y218;Y232;Y234;Y236", "KEPCO distribution"),
+    ("Italy", "ALLY", "substation", {2024: v("Z14")}, {}, 1.0, None, "Z14", "Terna (June 2024)"),
+    ("Italy", "ALLY", "substation", {2023: v("Z16"), 2024: v("Z20")}, {}, 1.0, None, "Z16;Z20", "e-Distribuzione HV/MV"),
+    ("Italy", "ALLY", "distribution", {2023: v("Z18"), 2024: v("Z22")}, {}, 1.0, None, "Z18;Z22", "e-Distribuzione MV/LV"),
+    ("Spain", "ALLY", "substation", {2023: v("Z1"), 2024: v("Z2")}, {}, 1 / HV_SH, None, "Z1;Z2;Y116;Y117", "REE transmission, scaled to all voltages"),
+    ("Germany", "ALLY", "substation", {2022: v("Z29"), 2023: v("Z30"), 2024: v("Z33")}, {}, 1 / HV_SH, None, "Z29;Z30;Z33;Y116;Y117", "TSOs, scaled to all voltages"),
+    ("Mexico", "MEX", "substation", {2023: v("Y261") + v("Y264"), 2024: v("Y259") + v("Y263")}, {}, 1.0, None, "Y259;Y261;Y263;Y264", "CFE transmission and distribution power transformers"),
+    ("Mexico", "MEX", "distribution", {2023: v("Y266"), 2024: v("Y265")}, {}, 1.0, None, "Y265;Y266", "CFE distribution"),
+    ("Türkiye", "ROW", "substation", {2022: v("Y240"), 2023: v("Y243"), 2024: v("Y246")}, {}, 1.0, None, "Y240;Y243;Y246", "TEİAŞ 400/154/66 kV"),
+    ("Türkiye", "ROW", "distribution", {2023: v("Y253")}, {}, 1.0, None, "Y253", "TEDAŞ, all owners"),
+    ("Saudi Arabia", "ROW", "substation", {2023: v("Z62"), 2024: v("Z63")}, {}, 1.0, None, "Z62;Z63", "SEC transmission"),
+    ("Saudi Arabia", "ROW", "distribution", {2023: v("Z69"), 2024: v("Z70")}, {}, 1.0, None, "Z69;Z70", "SEC distribution"),
+    ("Pakistan", "ROW", "substation", {2023: v("Z286") + v("Z291") + v("Z301"), 2024: v("Z287") + v("Z292") + v("Z302")}, {}, 1.0, None,
+     "Z286;Z287;Z291;Z292;Z301;Z302", "NGC, DISCO grid stations, K-Electric (30 June)"),
+    ("Pakistan", "ROW", "distribution", {2022: v("Z306"), 2023: v("Z308"), 2024: v("Z310")}, {}, 1.0, None, "Z306;Z308;Z310", "DISCO distribution (30 June)"),
+    ("South Africa", "ROW", "substation", {2022: v("Z89"), 2023: v("Z86")}, {}, 1.0, None, "Z86;Z89", "Eskom transmission (31 March after)"),
+    ("South Africa", "ROW", "distribution", {2023: v("Z87")}, {}, 1.0, None, "Z87", "Eskom distribution"),
+    ("Viet Nam", "ROW", "substation", {2023: v("Z193"), 2024: v("Z194")}, {}, 1.0, None, "Z193;Z194", "EVN 500/220/110 kV"),
+    ("Indonesia", "ROW", "substation", {2023: v("Z239")}, {2023: v("Z238"), 2024: v("Z224")}, 1.0, None, "Z224;Z238;Z239", "PLN, gross additions"),
+    ("Indonesia", "ROW", "distribution", {2022: v("Z232"), 2023: v("Z233"), 2024: v("Z234")}, {}, 1.0, None, "Z232;Z233;Z234", "PLN distribution"),
+    ("Brazil", "ROW", "substation", {2022: v("Y287"), 2023: v("Y288"), 2024: v("Y289")}, {2023: v("Y281"), 2024: v("Y282")}, 1 / HV_SH, None,
+     "Y281;Y282;Y287;Y288;Y289;Y116;Y117", "ONS Rede Básica 230 kV+, gross additions, scaled to all voltages"),
+    ("India", "ROW", "substation", {2023: v("Y177") * 1000}, {2023: v("Y161"), 2024: v("Y166")}, 1 / HV_SH, (v("Y177") / v("Y176")) ** (1 / 10) - 1,
+     "Y161;Y166;Y176;Y177;Y116;Y117", "CEA 220 kV+, gross additions FY Apr-Mar, scaled to all voltages"),
+    ("Thailand", "ROW", "substation", {2024: v("Z252")}, {}, 1.0, None, "Z252", "EGAT 500-115 kV"),
+    ("The Philippines", "ROW", "substation", {2024: v("Z256")}, {}, 1.0, None, "Z256", "NGCP 69-500 kV"),
+]
+NETC = ("distribution", "substation")
+
+
+def own_g(f):
+    if f[6] is not None:
+        return f[6]
+    ys = sorted(f[3])
+    return (f[3][ys[-1]] / f[3][ys[0]]) ** (1 / (ys[-1] - ys[0])) - 1 if len(ys) > 1 else None
+
+
+GMED = {c: statistics.median(own_g(f) for f in FLEET if f[2] == c and f[1] != "CHN" and own_g(f) is not None) for c in NETC}
+
+
+def fleet_d(f, y):
+    """a fleet's demand in year y, MVA: gross additions if published, else the stock change plus retirements; a fleet
+    without the year before grows at its own growth (or the median) from its stock."""
+    c, S_, G_, cov = f[2], f[3], f[4], f[5]
+    g = own_g(f)
+    g = GMED[c] if g is None else g
+    if y in G_:
+        d = G_[y]
+    elif y in S_ and y - 1 in S_:
+        d = S_[y] - S_[y - 1] + S_[y - 1] * ret(g)
+    else:
+        d = S_[max((k for k in S_ if k <= y), default=min(S_))] * (g + ret(g))
+    return max(d, 0.0) * cov
+
+
+_ks = {}
+for f in FLEET:
+    if f[1] != "CHN":
+        y_ = max(f[3])
+        _ks.setdefault((f[0], f[2]), []).append((f[3][y_] * f[5], gen(f[0], y_)))
+KPG = {c: statistics.median(sum(s for s, _ in L) / L[0][1] for (_, cc), L in _ks.items() if cc == c) for c in NETC}  # MVA per GW
+NET = {}
+for y in YRS:
+    for r in ["MEX", "ALLY", "CHN", "ROW"]:
+        for c in NETC:
+            fs = [f for f in FLEET if f[1] == r and f[2] == c]
+            meas = sum(fleet_d(f, y) for f in fs)
+            gm = sum(gen(cty, y) for cty in {f[0] for f in fs})
+            gr = gen_r(r, y)
+            un = 0.0 if r in ("MEX", "CHN") else KPG[c] * max(gr - gm, 0.0) * (GMED[c] + ret(GMED[c]))
+            NET[r, c, y] = (meas, un, gm, gr, fs)
+# step-ups: NREL's 1.18 MVA per MW (M298) on wind and utility solar (padmount) and on every plant but distributed
+# solar (the main or generator step-up); distributed solar's share from the US (EIA utility-scale against Ember's total)
+STEP = v("M298")
+DSH = {y: 1 - v(u) / (gen("United States", y, "solar") - gen("United States", y - 1, "solar")) for y, u in ((2023, "Y312"), (2024, "Y315"))}
+
+
+def adds(r, y, s="total"):
+    return max(gen_r(r, y, s) - gen_r(r, y - 1, s), 0.0)
+
+
+def gross(r, y):
+    """gross generation added, GW: China's as published (CEC); elsewhere Ember's net plus retirements at the growth."""
+    if r == "CHN":
+        return v("Y96") if y == 2023 else v("Y112")
+    return adds(r, y) + gen_r(r, y - 1) * ret((gen_r(r, 2024) / gen_r(r, 2022)) ** 0.5 - 1)
+
+
+def wind_solar(r, y):
+    if r == "CHN" and y == 2023:
+        return v("Y104"), v("Y106")
+    if r == "CHN":  # CEC gives 2024's wind and solar together: split as Ember's additions split
+        w, s = adds(r, y, "wind"), adds(r, y, "solar")
+        return v("Y113") * w / (w + s), v("Y113") * s / (w + s)
+    return adds(r, y, "wind"), adds(r, y, "solar")
+
+
+GENL = {}
+for y in YRS:
+    for r in ["MEX", "ALLY", "CHN", "ROW"]:
+        w, s = wind_solar(r, y)
+        gr_ = gross(r, y)
+        GENL[r, y] = dict(padmount=STEP * (w + s * (1 - DSH[y])) * 1000, gsu=STEP * (gr_ - DSH[y] * s) * 1000, w=w, s=s, gross=gr_)
 DEM = {}
 for y in YRS:
-    ustot = sum(US[y][c] for c in CLS if c != "reactor")
-    resid = iea(y) - ustot - CHN[y]
-    tot = dict(US=ustot, CHN=CHN[y], MEX=resid * MEXSH, ALLY=resid * (1 - MEXSH) * ALLYSH, ROW=resid * (1 - MEXSH) * (1 - ALLYSH))
-    sh = {c: US[y][c] / ustot for c in CLS}
-    DEM[y] = {r: ({c: US[y][c] for c in CLS} if r == "US" else {c: tot[r] * sh[c] for c in CLS}) for r in REG}
-    add("demand", "demand_mva|total", "WORLD", y, iea(y) * 1000, "MVA", "input", "derived", "M101;M102",
-        f"IEA additions+replacements 2.4 TVA/yr (2012-21 average, centred 2016.5; M101) to 3.5 TVA/yr (2022-30 APS average, centred 2026; M102), linear: {iea(y):,.0f} GVA. Range 2,400-3,500 GVA.")
-    add("demand", "demand_mva|total", "CHN", y, CHN[y] * 1000, "MVA", "input", "direct", "T485" if y == 2023 else "T486",
-        "China transformer output (Qianzhan, SECONDARY; 2024 a preliminary lower bound) taken as apparent consumption; net exports ignored (China's >10 MVA exports were $1.8-2.5bn of a ~CNY 300bn industry, T456, T464, T487). This makes China's production check non-independent.")
-    for r in ["MEX", "ALLY", "ROW"]:
-        add("demand", "demand_mva|total", r, y, tot[r] * 1000, "MVA", "input", "stand-in", "M101;M102;M126;M127;M132;M133;M138;M139;M144;M145;M150;M151;T485",
-            f"Residual = WORLD {iea(y):,.0f} - US {ustot:,.0f} - CHN {CHN[y]:,.0f} = {resid:,.0f} GVA. MEX {MEXSH:.0%} (stand-in, no row). Rest split ALLY:ROW by 2021 T+D line km: ALLY = EU {km['EU']} + half of unassigned {rest:.1f} Mkm; ROW = India {km['IN']} + half; ALLY share {ALLYSH:.4f}.")
+    rr = US[y]["reactor"] / US[y]["substation"]
+    DEM[y] = {"US": dict(US[y])}
     for r in ["MEX", "ALLY", "CHN", "ROW"]:
-        for c in CLS:
-            unit = "MVAr" if c == "reactor" else "MVA"
-            key = ("demand_mvar|" if c == "reactor" else "demand_mva|") + c
-            add("demand", key, r, y, DEM[y][r][c] * 1000, unit, "input", "stand-in", "see demand_mva|total;US class rows",
-                f"Region total x US class share {sh[c]:.4f} (stand-in: no row gives class splits outside the US; China's SGCC DT tenders, 67,520 MVA in 2024 (G127, SECONDARY), are a floor for CHN distribution)." if c != "reactor" else
-                f"Region total x US reactor MVAr per transformer MVA ({sh[c]:.4f}).")
+        d = {c: (NET[r, c, y][0] + NET[r, c, y][1]) / 1000 for c in NETC}
+        d["padmount"], d["gsu"] = GENL[r, y]["padmount"] / 1000, GENL[r, y]["gsu"] / 1000
+        d["reactor"] = d["substation"] * rr
+        DEM[y][r] = {c: d[c] for c in CLS}
+    wtot = sum(DEM[y][r][c] for r in REG for c in CLS if c != "reactor")
+    cn_out = v("T485" if y == 2023 else "T486")
+    add("demand", "demand_mva|total", "WORLD", y, wtot * 1000, "MVA", "check", "derived", "M101;M102;T485;T486",
+        f"Sum of the regions' demand, {wtot:,.0f} GVA. Checks: IEA additions plus replacements 2.4 TVA/yr (2012-21 average; M101) to 3.5 TVA/yr "
+        f"(2022-30 APS; M102), linear {iea(y):,.0f} GVA; China's output {cn_out:,.0f} GVA against China's demand {sum(DEM[y]['CHN'][c] for c in CLS if c != 'reactor'):,.0f} GVA.")
+    for r in ["MEX", "ALLY", "CHN", "ROW"]:
+        tot = sum(DEM[y][r][c] for c in CLS if c != "reactor")
+        add("demand", "demand_mva|total", r, y, tot * 1000, "MVA", "input", "derived", "see class rows", f"Sum of the classes, {tot:,.0f} GVA (reactors apart).")
+        for c in NETC:
+            meas, un, gm, gr, fs = NET[r, c, y]
+            ids = ";".join(dict.fromkeys(";".join(f[7] for f in fs).split(";"))) + ";M121;M98;" + gids(r, y)
+            parts = "; ".join(f"{f[0]} {f[8]} {fleet_d(f, y):,.0f}" for f in fs)
+            un_txt = (f" Countries with no published fleet ({gr - gm:,.0f} of the region's {gr:,.0f} GW, Ember): median {c} fleet per GW "
+                      f"{KPG[c]:,.0f} MVA x their GW x (median fleet growth {GMED[c]:.3f} + retirements {ret(GMED[c]):.4f}) = {un:,.0f} MVA (stand-in)."
+                      if un else "")
+            add("demand", "demand_mva|" + c, r, y, (meas + un), "MVA", "input", "derived" if not un else "stand-in", ids,
+                f"Published fleets, the year's stock change plus retirements at g / (e^(40g) - 1) for a fleet grown at g over a 40-year life "
+                f"(M121, M98), or gross additions where published: {parts} MVA (sum {meas:,.0f}).{un_txt} Utility fleets: customer-owned "
+                f"transformers and unpublished voltage levels are left out, so this is a floor where coverage is partial.")
+        G = GENL[r, y]
+        src = ("Y96;Y104;Y106" if y == 2023 else "Y112;Y113") if r == "CHN" else gids(r, y)
+        add("demand", "demand_mva|padmount", r, y, G["padmount"], "MVA", "input", "stand-in", src + ";M298;Y312;Y315;Z1214;Z1215;Z1216",
+            f"Wind {G['w']:,.1f} GW + solar {G['s']:,.1f} GW added x (1 - distributed share {DSH[y]:.2f}) x {STEP} MVA/MW (NREL step-up ratio, M298). "
+            f"Distributed share from the US (1 - EIA utility-scale solar / Ember's solar added: Y312, Y315; stand-in for every region). "
+            + ("CEC gross additions." if r == "CHN" else "Ember net additions (Wind, Solar)."))
+        add("demand", "demand_mva|gsu", r, y, G["gsu"], "MVA", "input", "stand-in", src + ";M298;M121",
+            f"Gross generation added {G['gross']:,.1f} GW less distributed solar ({DSH[y]:.2f} x {G['s']:,.1f}) x {STEP} MVA/MW (M298's step-up ratio, applied "
+            f"to the main or generator step-up; stand-in: a generator step-up is rated near MW / power factor 0.85-0.9). "
+            + ("CEC gross additions." if r == "CHN" else "Ember net additions plus retirements at the region's 2022-24 growth over a 40-year life (stand-in)."))
+        add("demand", "demand_mvar|reactor", r, y, DEM[y][r]["reactor"] * 1000, "MVAr", "input", "stand-in", "M228;M229;M230",
+            f"Substation demand x the US reactor MVAr per substation MVA ({rr:.4f}).")
 
 # ---------------------------------------------------------------- capacity
 CAP = {y: {r: {} for r in REG} for y in YRS}
 goes_us = v("G1") * v("G21")
-goes_row = v("G32") * v("G31") + v("G61")
-goes_chn = {2023: v("G43"), 2024: v("G43") + (v("G49") - v("G48"))}
-goes_ally = v("G31") - goes_us - goes_row - goes_chn[2023]
+goes_row = v("S85") * 1000 + v("G61") + v("S99") * 1000
+goes_chn = {2023: v("S8") * 1000, 2024: v("S7") * 1000}
+goes_eu = {2023: v("S52") * 1000, 2024: v("S53") * 1000}
+goes_jp, goes_kr = vmid("S78") * 1000, v("S80") * 1000
+goes_ally = {y: goes_eu[y] + goes_jp + goes_kr for y in YRS}
 for y in YRS:
     add("capacity", "goes_capacity", "US", y, goes_us, "t/yr", "input", "derived", "G1;G21;G5;G30;D156",
         "Cleveland-Cliffs electrical steel capacity 226,796 t (GOES+NOES, G1) x 70% of its electrical steel going to distribution transformer cores (G21, SECONDARY), taken as the GOES share. GOES-only capacity is redacted (G5). US Steel's InduX line is mostly NOES (D156): 0. G30 (+30-40% GOES from under-used capacity, 2026) says output was well below capacity.")
-    add("capacity", "goes_capacity", "CHN", y, goes_chn[y], "t/yr", "input", "stand-in", "G43;G48;G49;G53",
-        "No row gives China's total GOES capacity. Rule: 2019 output 1.78 Mt (G43) as a capacity floor (no closures reported) + Baosteel's 2024 addition 0.16 Mt (G48->G49). Named producers alone: Baosteel 1.00/1.16 Mt + Shougang HiB output 0.33 Mt in 2024 (G53). If CSM/Qianzhan output is right (2.96 Mt 2023, 3.18 Mt 2024; G44-G46), capacity is at least that: the weakest anchor.")
-    add("capacity", "goes_capacity", "ROW", y, goes_row, "t/yr", "input", "derived", "G31;G32;G58;G61",
-        "Russia ~10% of 2020 world capacity (G32 x G31 = 380,000; NLMK VIZ alone 170,000, G58) + India thyssenkrupp Nashik 50,000 (G61, before JFE's expansion). Brazil (Aperam) and others: no row, so a lower bound.")
-    add("capacity", "goes_capacity", "ALLY", y, goes_ally, "t/yr", "input", "stand-in", "G31;G1;G21;G32;G61;G43;G56",
-        "Residual: world 3.8 Mt (2020, G31) - US - ROW - CHN(2023). Japan, Korea, EU, UK makers have no capacity rows; Nippon's +40% (G56) mixes GOES and NOES, so not added.")
+    add("capacity", "goes_capacity", "CHN", y, goes_chn[y], "t/yr", "input", "derived", "S7;S8;S1;S6;G43;G49",
+        "China Society for Metals electrical-steel statistics as printed in Wangbian Electric's annual reports: 338 wan t in 2024 (S7); 2023 = 2024 less the printed +64 wan t (S8). Output 2,637 kt (2023, S1) and 2,952 kt (2024, S6) fit under it (utilisation 0.96, 0.87). Replaces the first run's stand-in (2019 output 1.78 Mt + Baosteel's addition, G43, G49).")
+    add("capacity", "goes_capacity", "ROW", y, goes_row, "t/yr", "input", "derived", "S85;G61;S99;G58",
+        "Russia about 332,000 t (2019-20, Eurofer's estimate in EU Reg. 2022/58, S85; NLMK disputed it; NLMK VIZ alone 170,000, G58) + India thyssenkrupp Nashik 50,000 (G61, before JFE's expansion) + Brazil Aperam Timoteo 60,000 (S99). Others: no row, so a lower bound.")
+    add("capacity", "goes_capacity", "ALLY", y, goes_ally[y], "t/yr", "input", "derived", "S52;S53;S78;S80;S50",
+        f"EU {goes_eu[y]:,.0f} t (thyssenkrupp and Stalprodukt, 100% of EU output; EU Reg. 2026/2133, S52, S53) + Japan 350,000-410,000 t, midpoint {goes_jp:,.0f} (Nippon Steel and JFE, 2019-20, S78) + Korea {goes_kr:,.0f} t (POSCO, 2019-20, Eurofer's estimate, S80). No GOES mill in Canada, the UK, Taiwan or Australia in the rows. Replaces the residual of a 2020 world total (G31).")
     add("capacity", "goes_capacity", "MEX", y, 0, "t/yr", "input", "direct", "G40", "No GOES producer in Mexico among the 13 non-US makers (G40).")
-    add("capacity", "goes_capacity", "WORLD", y, goes_us + goes_row + goes_chn[y] + goes_ally, "t/yr", "input", "derived", "G31;G49",
-        "Sum of regions; 3.8 Mt 2020 world capacity (G31) + Baosteel 2024 addition.")
-    am = dict(US=v("G93"), CHN=v("G106"), ALLY=v("G97") - v("G93") - v("G106"), ROW=0, MEX=0)
+    add("capacity", "goes_capacity", "WORLD", y, goes_us + goes_row + goes_chn[y] + goes_ally[y], "t/yr", "input", "derived", "S7;S8;S52;S53;S78;S80;S85;G61;S99;G1;G21",
+        "Sum of regions. The 2020 world total was 3.8 Mt (G31).")
+    am = dict(US=v("G93"), CHN=v("S103") * 1000 if y == 2023 else v("G106"), ALLY=v("G97") - v("G93") - v("G106"), ROW=0, MEX=0)
     amn = dict(US=("G93;D67;G101", "Metglas installed 45,000 t (G93 SECONDARY; DOE D67), after its 2023 doubling (G101)."),
-               CHN=("G106;G109", "Qingdao Yunlu design capacity 105,000 t/yr (G106, 2024 report); 2023 output 87,516 t (G109) fits under it. AT&M's new 10 kt line is 2025 (G114)."),
+               CHN=("S103;G106;S102", "Qingdao Yunlu design capacity 90,000 t/yr in 2023 (S103, 2023 report) and 105,000 t/yr in 2024 (G106, 2024 report); 2023 output 87,515 t (S102) fits under it. AT&M's new 10 kt line is 2025 (G114)."),
                ALLY=("G97;G93;G106;G104", "Residual of world ~225,000 t (G97; DOE elsewhere 150,000-250,000) - US - CHN. Proterial/Hitachi Metals Japan (G104 historic)."),
                ROW=("", "No row."), MEX=("", "No row."))
     for r in REG:
         add("capacity", "amorphous_capacity", r, y, am[r], "t/yr", "input", "direct" if r in ("US", "CHN") else "stand-in", amn[r][0], amn[r][1])
     add("capacity", "amorphous_capacity", "WORLD", y, v("G97"), "t/yr", "input", "direct", "G97", "~225,000 t; range 150,000-250,000.")
 
-# transformer assembly
-dist_cap_us = v("T226") * (3000 / 70) / 1e6  # GVA
-dist19 = dist24 / g_dist ** 5
-pad_cap_us = pad * dist_cap_us / dist19
-lpt_cap = v("T174") * lpt_kva / 1000
-mpt_cap = mpt_units19 * (1 - v("T232")) * mpt_mva / 1000
-HEAD = 1.15
-ind = v("T489")
-in_frac = km["IN"] / row_km
-for y in YRS:
-    CAP[y]["US"] = dict(distribution=dist_cap_us, padmount=pad_cap_us, substation=SUBSH * lpt_cap + mpt_cap, gsu=GSUSH * lpt_cap, reactor=0.0)
-    for r in ["MEX", "ALLY", "CHN"]:
-        CAP[y][r] = {c: HEAD * DEM[y][r][c] for c in CLS}
-    rowtot = sum(DEM[y]["ROW"][c] for c in CLS if c != "reactor")
-    rowcap = ind + HEAD * (1 - in_frac) * rowtot
-    CAP[y]["ROW"] = {c: rowcap * DEM[y]["ROW"][c] / rowtot for c in CLS}
-    notes = dict(
-        distribution=("T226;M1;M2", f"Floor: 2019 liquid DT sales 'more than a million' units (T226) x 42.86 kVA mean in-service size (3.0 TVA / 70 million units, midpoints of M2, M1) = {dist_cap_us*1000:,.0f} MVA. Held for 2023-24 (no MVA for later expansions). Likely 20-40% low: ERMCO alone made >494,000 units/yr in 2024 (T342)."),
-        padmount=("T226;M1;M2;M38;M39;T262", f"Stand-in: padmount demand x (US distribution capacity / US 2019 distribution demand {dist19*1000:,.0f} MVA) = x {dist_cap_us/dist19:.3f}; no row gives plant pad-mount output (Prolec Shreveport >1,500 units/yr, T309, is one line)."),
-        substation=("T174;T175;D129;D130;T66;T173;T232", f"LPT: ~343 units/yr capacity at ~40% utilisation (T174, T175, 2019) x {lpt_kva:.1f} MVA = {lpt_cap*1000:,.0f} MVA, x {SUBSH} substation share; plus 10-100 MVA: 2019 domestic output as floor ({mpt_units19:,.0f} units x 72% domestic, T232, x {mpt_mva:.1f} MVA = {mpt_cap*1000:,.0f} MVA). No MVA for 2020-24 additions. Pool shared with gsu (same plants)."),
-        gsu=("T174;T175", f"{GSUSH} x LPT capacity {lpt_cap*1000:,.0f} MVA; same plants as substation (pool)."),
-        reactor=("T514;T515", "0: AEP's approved oil-filled shunt reactor factories (230-765 kV) list no US plant (T514, T515)."))
-    for c in CLS:
-        unit = "MVAr/yr" if c == "reactor" else "MVA/yr"
-        key = ("cap_mvar|" if c == "reactor" else "cap_mva|") + c
-        add("capacity", key, "US", y, CAP[y]["US"][c] * 1000, unit, "input", "stand-in" if c in ("padmount", "gsu") else "derived", notes[c][0], notes[c][1])
-        for r in ["MEX", "ALLY", "CHN"]:
-            add("capacity", key, r, y, CAP[y][r][c] * 1000, unit, "input", "stand-in", "see demand rows",
-                f"No capacity row. Rule: {HEAD} x own demand (headroom). " + ("MEX: Mexico's capacity is the decisive missing input (it supplies 24-58% of US transformer imports by value, by HS class, check rows); this rule will under-supply it." if r == "MEX" else "") +
-                ("CHN: T488 (>half of world capacity, 2025) and firm outputs (TBEA 420 GVA T370, China XD 188 GVA T373) are consistent with it." if r == "CHN" else ""))
-        add("capacity", key, "ROW", y, CAP[y]["ROW"][c] * 1000, unit, "input", "stand-in", "T489",
-            f"India ~400 GVA (T489, SECONDARY, 2025 article, year not stated) + {HEAD} x non-India ROW demand (India share of ROW by line km {in_frac:.3f}); split by ROW demand shares.")
-
-# core making and winding wire capacity (stand-in 1.2 x need of assembly capacity)
-for y in YRS:
-    for r in REG:
-        need_core = sum(CAP[y][r][c] * R[c][0] for c in CLS) * 1000
-        need_wire = sum(CAP[y][r][c] * R[c][3] for c in CLS) * 1000
-        add("capacity", "core_capacity", r, y, 1.2 * need_core, "t core/yr", "input", "stand-in", "recipe;cap_mva rows;H62;H63;H77-H78;H277-H280",
-            "No tonnage row (GAPS: Section 232 supplier table redacted; Mexican plants give only capex/floor area H277-H280). Rule: 1.2 x core steel needed by the region's assembly capacity. Overstates US (imports were 75% of wound and 54% of stacked core purchases in 2019, H62-H63, check) and understates MEX/Canada core shops.")
-        add("capacity", "wire_capacity", r, y, 1.2 * need_wire, "t Cu-eq/yr", "input", "stand-in", "recipe;cap_mva rows",
-            "No magnet-wire capacity row (GAPS). Rule: 1.2 x Cu-eq needed by the region's assembly capacity; copper and aluminium routes share it.")
-
 # ---------------------------------------------------------------- production (check)
-add("production", "goes_t", "CHN", 2023, v("G44"), "t", "check", "direct", "G44;G50;G51;G39", "Qianzhan SECONDARY. Conflicts: Fastmarkets 620,000 t / 56% of world (G50, G51, likely a high-grade subset); IEA 'about a third of world' (G39, 2024). Model output: GOES production by region.")
-add("production", "goes_t", "CHN", 2024, v("G45"), "t", "check", "direct", "G45;G46", "Preliminary; CSM H1 2024 1,385,000 t (G46) corroborates the scale.")
+add("production", "goes_t", "CHN", 2023, v("S1") * 1000, "t", "check", "direct", "S1;S16;G44;G50;G51;G39", "China Society for Metals statistics as printed in Wangbian Electric's annual report (S1); Zhiyan 2,650 kt (S16). Conflicts: Qianzhan 2,960,000 t (G44, SECONDARY), Fastmarkets 620,000 t (G50); IEA's 'about a third of world' (G39) does not fit.")
+add("production", "goes_t", "CHN", 2024, v("S6") * 1000, "t", "check", "direct", "S6;G45;G46", "China Society for Metals via Wangbian's report (S6); Qianzhan's preliminary 3,180,000 t (G45).")
 add("production", "goes_hib_t|shougang", "CHN", 2024, v("G53"), "t", "check", "direct", "G53", "One firm, HiB only; floor.")
-add("production", "amorphous_t", "CHN", 2023, v("G109"), "t", "check", "derived", "G109", "Yunlu only: 95,751/1.0941.")
+add("production", "amorphous_t", "CHN", 2023, v("S102") * 1000, "t", "check", "direct", "S102;G109", "Yunlu only: amorphous ribbon and its products (S102); replaces G109's derivation.")
 add("production", "amorphous_t", "CHN", 2024, v("G107"), "t", "check", "direct", "G107", "Yunlu only.")
 add("production", "goes_t", "US", 2023, "", "t", "check", "direct", "G5;G12;G11", "Not public (redacted, G5); Cliffs met 12-20% of US GOES demand 2015-19 (G12), ~20% 2020-21 (G11).")
 add("production", "transformer_mva", "CHN", 2023, v("T485") * 1000, "MVA", "check", "direct", "T485", "Not independent: also used as CHN demand. Only CHN net exports are a real check.")
@@ -319,7 +477,47 @@ val["reactor"] = lpt_val
 adder = {c: val[c] - R[c][0] * gp - R[c][1] * (alp if R[c][2] == "aluminium" else cup) for c in CLS}
 cx_val = 9.22e9 / FX / (v("T373") * 1e3)
 cx_adder = cx_val - R["substation"][0] * goes_cost[2024]["CHN"] - R["substation"][1] * v("D105")
-cn_ratio = cx_adder / adder["substation"]
+cn_ratio = cx_adder / adder["substation"]   # the first run's China ratio (China 2024 against the US 2019 basis), kept as a record
+# Second collection: each region's non-material cost per MVA against the US's on one price basis. A maker's revenue
+# per kVA less core steel and conductor at the year's prices, over the US value of the same class, escalated from its
+# 2019 basis by the US transformer PPI (D9, D13, D14), less the same materials at US prices. The ratio scales the US
+# adder (2019 basis) of every class. Mexico: the US adder less the labour saved at Mexican wages.
+PPI = {y: vnote("D13" if y == 2023 else "D14") / vnote("D9") for y in YRS}
+CU = v("D105")
+
+
+def nonmat(value, c, goes):
+    return value - R[c][0] * goes - R[c][1] * (v("D107") if R[c][2] == "aluminium" else CU)
+
+
+REV = {  # region: (reference class, US basis year, {year: revenue per MVA}, ids, what)
+    "CHN": ("substation", None, {2023: (v("W186") + v("W151")) / 2 * 1000, 2024: (v("W187") + v("W152")) / 2 * 1000},
+            "W186;W187;W151;W152;D9;D13;D14;D105",
+            "China XD (sales basis, W186/W187) and TBEA (output basis, W151/W152), mean"),
+    "ROW": ("substation", 2024, {y: sum(v(i) for i in ("W590", "W591", "W592", "W593", "W325")) / 5 * 1000 for y in YRS},
+            "W590;W591;W592;W593;W325;D9;D14;D105",
+            "TARIL, Voltamp, Indo Tech (FY2024-25), Atlanta (FY2023-24) and Astor's power transformers (2025), mean; against the US 2024 basis, both years"),
+    "ALLY": ("gsu", 2023, {y: v("A149") * 1000 for y in YRS}, "A149;A123;A124;D9;D13;D105",
+             "Japan's ex-works value of units of 100 MVA and over (METI, 2023), against the US large power transformer value; 2023 basis, both years"),
+}
+RATIO = {}
+for r, (rc, yb, rev, ids, what) in REV.items():
+    for y in YRS:
+        yy = yb or y
+        RATIO[r, y] = nonmat(rev[y], rc, goes_cost[yy][r]) / nonmat(val[rc] * PPI[yy], rc, goes_cost[yy]["US"])
+L_SH = v("T214")
+WAGE = {2023: v("X198"), 2024: v("X199")}
+
+
+def regcost(r, c, y):
+    """(adder, method, ids, note) for region r, class c, year y."""
+    if r == "MEX":
+        amt = adder[c] - L_SH * val[c] * (1 - WAGE[y])
+        return (amt, "derived", "T214;X190;X191;X192;X193;X198;X199",
+                f"US adder {adder[c]:,.0f} less labour saved: labour {L_SH:.2f} of manufacturing cost (US large power transformers, 2019, T214; applied to every class, a stand-in) x value {val[c]:,.0f} x (1 - Mexico/US hourly pay {WAGE[y]:.3f}; INEGI subsector 335 with benefits against BLS NAICS 335 without, X198/X199, so the saving is a lower bound).")
+    rc, yb, rev, ids, what = REV[r]
+    return (adder[c] * RATIO[r, y], "derived", ids,
+            f"US adder x {RATIO[r, y]:.3f}: {what}, {rev[y]:,.0f} USD/MVA, less {rc} core steel at the region's GOES cost and conductor at DOE's price = non-material cost, over the US {rc} value {val[rc]:,.0f} (2019 basis) x PPI {PPI[yb or y]:.3f} less the same materials at US prices. Revenue carries each maker's margin, and the PPI the US's 2022-24 scarcity, so both sides are prices of the same years.")
 for y in YRS:
     for c in CLS:
         u = "USD/MVAr" if c == "reactor" else "USD/MVA"
@@ -332,11 +530,151 @@ for y in YRS:
         add("cost", "value_usd_per_mva|" + c, "US", y, val[c], u, "input", "derived" if c in ("distribution", "substation") else "stand-in", src, nn + " Price basis 2019 (2018-22 materials for DOE); not escalated: the PPI path (D9-D14) is a check.")
         add("cost", "assembly_adder_usd_per_mva|" + c, "US", y, adder[c], u, "input", "derived", src + ";D96;D103;D106",
             f"Value {val[c]:,.0f} - core {R[c][0]:.4f} t x GOES 3,836 (HiB 2018-22, D96) - conductor {R[c][1]:.4f} t x {'Al 3,968 (D106)' if R[c][2]=='aluminium' else 'Cu 10,516 (D103)'}. Covers labour, tank, oil, insulation, bushings, overhead, margin (materials 48% of shipments, D118).")
-        for r, ratio, meth, why in [("ALLY", 1.0, "stand-in", "Rule: US adder (no ALLY cost row)."),
-                                    ("MEX", 1.0, "stand-in", "Rule: US adder (no Mexican cost row); Mexico's lower labour cost is not represented."),
-                                    ("CHN", cn_ratio, "derived", f"US adder x {cn_ratio:.3f}: China XD 2024 transformer revenue CNY 9.22bn / 187.6 GVA (T374, T373) / {FX:.3f} = {cx_val:,.0f} USD/MVA, less substation materials at CHN GOES and US Cu prices = {cx_adder:,.0f}, vs US substation adder {adder['substation']:,.0f}. China 2024 prices vs US 2019 prices, so understates China's advantage."),
-                                    ("ROW", cn_ratio, "stand-in", "Rule: CHN ratio.")]:
-            add("cost", "assembly_adder_usd_per_mva|" + c, r, y, adder[c] * ratio, u, "input", meth, "T373;T374;T487" if r in ("CHN", "ROW") else "", why)
+        for r in ("ALLY", "MEX", "CHN", "ROW"):
+            amt, meth, ids, why = regcost(r, c, y)
+            add("cost", "assembly_adder_usd_per_mva|" + c, r, y, amt, u, "input", meth, ids, why)
+
+# ---------------------------------------------------------------- capacity: transformer assembly (input)
+# After the costs: outputs given as values are turned into MVA at the regions' values per MVA.
+dist_cap_us = v("T226") * (3000 / 70) / 1e6  # GVA, the 2019 floor
+ermco = {2023: v("U33") - v("U31"), 2024: v("U34") - v("U31")}  # units/yr ERMCO added over its stated rate
+dist_cap = {y: (v("T226") + ermco[y]) * (3000 / 70) / 1e6 for y in YRS}
+CAPNOTE = {}
+dist19 = dist24 / g_dist ** 5
+pad_cap_us = pad * dist_cap_us / dist19
+lpt_cap = v("T174") * lpt_kva / 1000
+mpt_cap = mpt_units19 * (1 - v("T232")) * mpt_mva / 1000
+IN_FRAC = {y: gen("India", y) / gen_r("ROW", y) for y in YRS}  # India's share of ROW, by generation capacity (Ember)
+UT = {"ALLY": {2023: [("A26", .961), ("A45;A47", .9499), ("A64;A67", .989), ("A88;A90", .909), ("A250;A252", .527)],
+               2024: [("A27", .962), ("A46;A48", 1.0237), ("A65;A68", .985), ("A74;A77;A82", .8406), ("A89;A91;A99", 1.166)]},
+      "ROW": {y: [("W16;W21;W17", .751), ("W16;W19;W22", .802), ("W33;W37;W36", .802), ("W34;W38;W36", .532),
+                  ("W35;W39;W36", .894), ("W55;W57;W56;W96", 1.104), ("W94", .2673), ("W93;W94", .5006), ("W95", .8161),
+                  ("W110;W111", .7844), ("W116;W117", .693), ("W122;W123", .1667), ("W435;W436", .7863)] for y in YRS},
+      "CHN": {y: [("W239;W242", .882), ("W277;W278;W279;W280;W281;W287;W288", .557), ("K136;W141", 1.0)] for y in YRS}}
+UTIL = {r: {y: statistics.median(x for _, x in UT[r][y]) for y in YRS} for r in UT}   # makers' output / capacity, as tabulated from the rows
+U_US_IDS = {2023: "N660;N661;N662;N663", 2024: "N664;N665;N666;N667"}
+U_US = {y: sum(v(i) for i in U_US_IDS[y].split(";")) / 4 for y in YRS}
+JBAND = {2023: dict(distribution=["A106", "A109", "A112"], padmount=["A115", "A118"], large=["A121", "A124"]),
+         2024: dict(distribution=["A127", "A130", "A133"], padmount=["A136", "A139"], large=["A142", "A145"])}
+EUV = {2023: dict(distribution="A164", padmount="A168", large="A172"), 2024: dict(distribution="A166", padmount="A170", large="A174")}
+KIND = {2023: "N48", 2024: "N59"}
+SH_TR = v("T447") / (v("T447") + v("N844"))
+
+
+def nid(i):
+    """the next row id (METI's value row follows its MVA row)."""
+    return i[0] + str(int(i[1:]) + 1)
+
+
+def adder_y(r, c, y):
+    """non-material cost per MVA at year y's prices: the US value escalated by the PPI less materials, scaled as the
+    cost rows scale it."""
+    nm = nonmat(val[c] * PPI[y], c, goes_cost[y]["US"])
+    if r == "US":
+        return nm
+    if r == "MEX":
+        return nm - L_SH * val[c] * PPI[y] * (1 - WAGE[y])
+    return RATIO[r, y] * nm
+
+
+def vpm(r, c, y):
+    """value per MVA in region r at year y's prices: core steel, conductor and the non-material cost."""
+    return R[c][0] * goes_cost[y].get(r, goes_cost[y]["US"]) + R[c][1] * (v("D107") if R[c][2] == "aluminium" else CU) + adder_y(r, c, y)
+
+
+for y in YRS:
+    CAP[y]["US"] = dict(distribution=dist_cap[y], padmount=pad_cap_us, substation=SUBSH * lpt_cap + mpt_cap, gsu=GSUSH * lpt_cap, reactor=0.0)
+    CAPNOTE["US", "distribution", y] = ("derived", "T226;U31;U33;U34;M1;M2",
+        f"2019 floor: liquid distribution transformer sales 'more than a million' units (T226), plus ERMCO's stated additions over its ~450,000 a year (U31, year not stated): to 650,000 in 2023 (U33) and an estimated 1 million in 2024 (U34), +{ermco[y]:,.0f} units, x 42.86 kVA mean in-service size (3.0 TVA / 70 million units, M2, M1) = {dist_cap[y]*1000:,.0f} MVA. Other makers' expansions give no units: a lower bound.")
+    u_al, u_ro, u_cn, u_us = UTIL["ALLY"][y], UTIL["ROW"][y], UTIL["CHN"][y], U_US[y]
+    ids_al, ids_ro, ids_cn = (";".join(i for i, _ in UT[r][y]) for r in ("ALLY", "ROW", "CHN"))
+
+    def by_dem(r, tot, big_only=False):
+        """split a total (GVA) over a region's classes by its demand; reactors with the large units."""
+        d = DEM[y][r]
+        base = sum(d[c] for c in CLS if c != "reactor")
+        return {c: tot * d[c] / base for c in CLS}
+    # the allies: Japan's output by band (METI), the EU's output value by band (PRODCOM) and Korea's general industrial
+    # transformers (KOSIS) at Japan's own value per MVA of the band, over the makers' utilisation; plus the capacity of
+    # Korea's four large makers and Fortune as published
+    JB = JBAND[y]
+    jp = {b: sum(v(i) for i in JB[b]) for b in JB}
+    jv = {b: sum(v(nid(i)) for i in JB[b]) / jp[b] for b in JB}
+    eu = {b: v(EUV[y][b]) / jv[b] for b in JB}
+    krd = v(KIND[y]) / jv["distribution"]
+    kor = sum(v(i) for i in ("P182", "P183", "P184", "P185"))
+    fortune = v("A250") / 1000
+    al_d = (jp["distribution"] + eu["distribution"] + krd) / u_al / 1000
+    al_p = (jp["padmount"] + eu["padmount"]) / u_al / 1000
+    al_l = (jp["large"] + eu["large"]) / u_al / 1000 + kor + fortune
+    big = DEM[y]["ALLY"]["substation"] + DEM[y]["ALLY"]["gsu"]
+    CAP[y]["ALLY"] = dict(distribution=al_d, padmount=al_p, substation=al_l * DEM[y]["ALLY"]["substation"] / big,
+                          gsu=al_l * DEM[y]["ALLY"]["gsu"] / big, reactor=al_l * DEM[y]["ALLY"]["reactor"] / big)
+    jvs = ", ".join(f"{b} {jv[b]:,.0f}" for b in JB)
+    alids = ";".join(JB["distribution"] + JB["padmount"] + JB["large"]) + ";" + ";".join(EUV[y].values()) + f";{KIND[y]};P182;P183;P184;P185;A250;" + ids_al
+    for c in CLS:
+        CAPNOTE["ALLY", c, y] = ("derived", alids,
+            f"Output over utilisation {u_al:.3f} (median of Korea's makers and Fortune, {y}). Japan (METI) {jp['distribution']:,.0f} / {jp['padmount']:,.0f} / {jp['large']:,.0f} MVA by band (standard and moulded; non-standard to 10 MVA; 10 MVA and over); EU (PRODCOM, <=650 kVA / 650 kVA-10 MVA / >10 MVA) value at Japan's value per MVA of the band ({jvs} USD/MVA) = {eu['distribution']:,.0f} / {eu['padmount']:,.0f} / {eu['large']:,.0f} MVA; Korea's general industrial transformers (KOSIS value, {KIND[y]}) at Japan's distribution value = {krd:,.0f} MVA (distribution). Large units add Korea's four makers' capacity {kor:,.0f} GVA (P182-P185) and Fortune {fortune:,.1f} GVA (A250). Large split substation:step-up by ALLY demand, reactors with them. Not measured: Korea's utility distribution transformers, Canada, the UK (small; its >10 MVA output is 0), Australia, Taiwan beyond Fortune: a lower bound. EU MVA at Japan's 2023-24 prices (a weak yen): at higher EU prices the EU's MVA would be lower.")
+    # China: national output over its makers' utilisation (Sanbian, JSHP, TBEA), split by China's demand
+    cn_out = v("T485" if y == 2023 else "T486")
+    CAP[y]["CHN"] = by_dem("CHN", cn_out / u_cn)
+    for c in CLS:
+        CAPNOTE["CHN", c, y] = ("derived", ("T485" if y == 2023 else "T486;N10") + ";" + ids_cn,
+            f"China's output {cn_out:,.0f} GVA ({'T485' if y == 2023 else 'T486, a lower bound'}; no NBS series) over utilisation {u_cn:.3f} (median of Sanbian 0.88 in 2024, JSHP 0.56 in 2025 and TBEA about 1.0 in 2025: output over 500 GVA, W141, against capacity about 500 GVA, K136) = {cn_out/u_cn:,.0f} GVA, split by China's demand. China holds 'about 60%' of world capacity and over half of output (N3, N5, N6, N9; no denominator stated); its 2025 output is put at about 3,000 GVA (N1).")
+    # Mexico: the census's gross output of transformers and switchgear (class 335312), the transformer share of the
+    # same pair in the US census, at the model's Mexican value per MVA, over US utilisation
+    mx_v = v("N750") * SH_TR
+    d = DEM[y]["MEX"]
+    vb = sum(d[c] * vpm("MEX", c, y) for c in CLS if c != "reactor") / sum(d[c] for c in CLS if c != "reactor")
+    mx_out = mx_v / vb / 1000
+    CAP[y]["MEX"] = by_dem("MEX", mx_out / u_us)
+    for c in CLS:
+        CAPNOTE["MEX", c, y] = ("derived", "N747;N750;T447;N844;N845;" + U_US_IDS[y] + ";U4;U6;K7",
+            f"INEGI's 2024 Economic Census (reference year 2023): gross output of class 335312 (transformers with switchgear) USD {v('N750')/1e9:.2f}bn (N750; 55,605 persons, N747) x the transformer share of transformers plus switchgear in the US 2022 Economic Census by value, {SH_TR:.3f} (T447, N844; 0.403 by employment, N845; a stand-in for Mexico's own split) = USD {mx_v/1e9:.2f}bn, over the model's Mexican value per MVA at Mexico's demand mix ({vb:,.0f} USD/MVA: materials at {y} prices plus Mexico's non-material cost) = {mx_out:,.0f} GVA output; over US utilisation {u_us:.3f} (Census QPC, NAICS 3353-9, {y}; Mexico has none) = {mx_out/u_us:,.0f} GVA, split by Mexico's demand." + (" 2024: the 2023 census output, the latest." if y == 2024 else "") + " Checks: Virginia Transformer's Chihuahua plants alone 22 GVA (U4, U6); Prolec employs 7,643 in Mexico (K7).")
+    # rest of the world: India's capacity, Russia's output (Rosstat) and Brazil's (IBGE value at the model's value per
+    # MVA) over utilisation, Turkey's plants; the rest of non-India demand made locally
+    ind = v("T489")
+    rus = v("W498" if y == 2023 else "W499") / 1000
+    d = DEM[y]["ROW"]
+    vb = sum(d[c] * vpm("ROW", c, y) for c in CLS if c != "reactor") / sum(d[c] for c in CLS if c != "reactor")
+    bra = v("N803" if y == 2023 else "N828") / vb / 1000
+    tur = (v("W342") + v("W343") / 2 + v("W355") + v("W363") + v("W365")) / 1000
+    rowtot = sum(d[c] for c in CLS if c != "reactor")
+    rest = max(0.0, (1 - IN_FRAC[y]) * rowtot - rus - bra - tur)
+    rowcap = ind + (rus + bra) / u_ro + tur + rest / u_ro
+    CAP[y]["ROW"] = by_dem("ROW", rowcap)
+    for c in CLS:
+        CAPNOTE["ROW", c, y] = ("derived", "T489;" + ("W498" if y == 2023 else "W499") + ";" + ("N803" if y == 2023 else "N828") + ";W342;W343;W355;W363;W365;" + ids_ro,
+            f"India about 400 GVA (T489, SECONDARY, 300 makers organised and not, 2025) + Russia's output {rus:,.1f} GVA (Rosstat) and Brazil's liquid transformers USD {v('N803' if y == 2023 else 'N828')/1e9:.2f}bn (IBGE) at the model's value per MVA ({vb:,.0f} USD/MVA) = {bra:,.1f} GVA, both over utilisation {u_ro:.3f} (median of India's makers and Tirathai, FY2023-24 and FY2024-25) + Turkey's plants {tur:,.0f} GVA (Astor 32 power and 30 distribution, Europower 32, GE Gebze 40 in 2017, BEST 50 in 2017: W342, W343, W355, W363, W365; years 2017-2026) + the rest of non-India demand made locally {rest:,.1f} GVA / utilisation = {rowcap:,.0f} GVA, split by ROW demand. Not measured: the Middle East, South-East Asia, Africa, the rest of Latin America, Vietnam, Iran, Ukraine (their demand is the 'rest').")
+    notes = dict(
+        distribution=("T226;M1;M2", f"Floor: 2019 liquid DT sales 'more than a million' units (T226) x 42.86 kVA mean in-service size (3.0 TVA / 70 million units, midpoints of M2, M1) = {dist_cap_us*1000:,.0f} MVA. Held for 2023-24 (no MVA for later expansions). Likely 20-40% low: ERMCO alone made >494,000 units/yr in 2024 (T342)."),
+        padmount=("T226;M1;M2;M38;M39;T262", f"Stand-in: padmount demand x (US distribution capacity / US 2019 distribution demand {dist19*1000:,.0f} MVA) = x {dist_cap_us/dist19:.3f}; no row gives plant pad-mount output (Prolec Shreveport >1,500 units/yr, T309, is one line)."),
+        substation=("T174;T175;D129;D130;T66;T173;T232", f"LPT: ~343 units/yr capacity at ~40% utilisation (T174, T175, 2019) x {lpt_kva:.1f} MVA = {lpt_cap*1000:,.0f} MVA, x {SUBSH} substation share; plus 10-100 MVA: 2019 domestic output as floor ({mpt_units19:,.0f} units x 72% domestic, T232, x {mpt_mva:.1f} MVA = {mpt_cap*1000:,.0f} MVA). No MVA for 2020-24 additions. Pool shared with gsu (same plants)."),
+        gsu=("T174;T175", f"{GSUSH} x LPT capacity {lpt_cap*1000:,.0f} MVA; same plants as substation (pool)."),
+        reactor=("T514;T515", "0: AEP's approved oil-filled shunt reactor factories (230-765 kV) list no US plant (T514, T515)."))
+    for c in CLS:
+        unit = "MVAr/yr" if c == "reactor" else "MVA/yr"
+        key = ("cap_mvar|" if c == "reactor" else "cap_mva|") + c
+        add("capacity", key, "US", y, CAP[y]["US"][c] * 1000, unit, "input", "stand-in" if c in ("padmount", "gsu") else "derived", notes[c][0], notes[c][1])
+        for r in ["MEX", "ALLY", "CHN", "ROW"]:
+            m_, ids_, note_ = CAPNOTE[r, c, y]
+            add("capacity", key, r, y, CAP[y][r][c] * 1000, unit, "input", m_, ids_, note_)
+
+for e in A:                                       # second-collection notes over the stand-in rule's
+    if e["group"] == "capacity" and e["key"].startswith(("cap_mva|", "cap_mvar|")):
+        k = (e["region"], e["key"].split("|")[1], e["year"])
+        if k in CAPNOTE:
+            e["method"], e["ids"], e["note"] = CAPNOTE[k]
+
+# core making and winding wire capacity (stand-in 1.2 x need of assembly capacity)
+for y in YRS:
+    for r in REG:
+        need_core = sum(CAP[y][r][c] * R[c][0] for c in CLS) * 1000
+        need_wire = sum(CAP[y][r][c] * R[c][3] for c in CLS) * 1000
+        add("capacity", "core_capacity", r, y, 1.2 * need_core, "t core/yr", "input", "stand-in", "recipe;cap_mva rows;H62;H63;H77-H78;H277-H280",
+            "No tonnage row (GAPS: Section 232 supplier table redacted; Mexican plants give only capex/floor area H277-H280). Rule: 1.2 x core steel needed by the region's assembly capacity. Overstates US (imports were 75% of wound and 54% of stacked core purchases in 2019, H62-H63, check) and understates MEX/Canada core shops.")
+        add("capacity", "wire_capacity", r, y, 1.2 * need_wire, "t Cu-eq/yr", "input", "stand-in", "recipe;cap_mva rows",
+            "No magnet-wire capacity row (GAPS). Rule: 1.2 x Cu-eq needed by the region's assembly capacity; copper and aluminium routes share it.")
 
 # ---------------------------------------------------------------- tariff (input)
 d24 = (366 - 270) / 366  # Sep 27 - Dec 31 2024
@@ -379,6 +717,75 @@ for (good, orig, y, val_, ids, note) in [
     ("all_non232", "MULTI", 2026, 0.10, "D211;D212;D213;D214;D215;D216;D217", "Section 122 10% 2026-02-24 to 07-24; then Section 301 forced-labour 10-12.5% from 2026-07-24 (Japan/Korea 12.5%, China 12.5%); 232 goods and USMCA duty-free goods exempt."),
 ]:
     add("tariff", f"tariff|{good}|{orig}->US", orig, y, val_, "fraction ad valorem", "input", "direct", ids, note + " Not in force in 2023-24.")
+
+# ---------------------------------------------------------------- freight (input)
+# Freight and insurance to the first US port, (CIF - FOB) / FOB of US imports from each region's partners in the rows
+# (UN Comtrade), by HS heading: 8504.21 distribution, 8504.22 pad-mount, 8504.23 substation and step-up (and reactors,
+# a stand-in). Land partners (Mexico, Canada) show almost nothing, as both ports are at the border: the haul to the
+# border is not in it, as US plants' delivery is not charged either. Arcs not given keep network's default (2%).
+FR_HS = {"distribution transformer": ("distribution",), "distribution/medium power transformer": ("padmount",),
+         "power transformer >10 MVA": ("substation", "gsu", "reactor")}
+FR = {}
+for i, r_ in rows[rows.index.str.fullmatch(r"U[0-9]+")].iterrows():
+    if r_["basis"] != "share" or r_["good"] not in FR_HS or r_["region"] not in REG or r_["year"] not in ("2023", "2024"):
+        continue
+    m = re.search(r"\(([0-9,]+)-([0-9,]+)\)/([0-9,]+)", r_["note"])
+    cif, fob = float(m.group(1).replace(",", "")), float(m.group(2).replace(",", ""))
+    acc = FR.setdefault((r_["good"], r_["region"], int(r_["year"])), [0.0, 0.0, [], []])
+    acc[0] += cif - fob
+    acc[1] += fob
+    acc[2].append(i)
+    acc[3].append(r_["country"])
+for (g, reg, y), (d, f, ids, ctry) in sorted(FR.items()):
+    for c in FR_HS[g]:
+        add("freight", f"freight|{c}|{reg}->US", reg, y, d / f, "fraction of value", "input",
+            "stand-in" if c == "reactor" else "derived", ";".join(ids),
+            f"(CIF - FOB) / FOB summed over {', '.join(ctry)}: {d:,.0f} / {f:,.0f} USD ({g})." + (" Reactors take HS 8504.23's share (stand-in)." if c == "reactor" else "")
+            + (" Land border: the haul to the border is not in it." if reg == "MEX" else ""))
+
+# ---------------------------------------------------------------- tariffs into the other regions (input)
+# Each region's members' applied MFN rates in the rows, unweighted (2023; the EU and UK 2023-2024), with the
+# anti-dumping duties on GOES (the EU's, China's) and Canada's surtax on Chinese GOES, each on its share of members.
+# Preferential rates (FTAs, RCEP) are not in the rows, so MFN overstates some barriers; Mexico's on US goods is 0
+# (USMCA). Copper and aluminium conductor: no rows.
+MFNID = {"Canada": 1, "Japan": 12, "Korea": 23, "Australia": 34, "India": 45, "Brazil": 56, "Turkey": 67,
+         "Vietnam": 78, "Mexico": 89, "China": 100, "EU": 111, "UK": 122}
+OFF = {"goes": 0, "distribution": 2, "padmount": 3, "substation": 4, "gsu": 4, "reactor": 9, "cores": 10}
+MEMB = {"ALLY": ["Canada", "Japan", "Korea", "Australia", "EU", "UK"], "ROW": ["India", "Brazil", "Turkey", "Vietnam"],
+        "MEX": ["Mexico"], "CHN": ["China"]}
+can24 = (366 - 295) / 366  # Canada's surtax from 2024-10-22
+for y in YRS:
+    for imp, mem in MEMB.items():
+        for good, off in OFF.items():
+            ids = [f"P{MFNID[m] + off}" for m in mem]
+            mfn = sum(v(i) for i in ids) / len(ids)
+            for exp in REG:
+                if exp == imp:
+                    continue
+                rate, idl = mfn, list(ids)
+                note = f"MFN of {', '.join(mem)}" + (", unweighted mean" if len(mem) > 1 else "") + f" = {mfn:.4f}."
+                if imp == "MEX" and exp == "US":
+                    rate, idl, note = 0.0, ["D217"], "USMCA: duty-free between the US and Mexico."
+                if imp == "ALLY" and good == "goes" and exp in ("CHN", "US", "ROW"):
+                    ad = {"CHN": "P145", "US": "P149", "ROW": "P148"}[exp]
+                    extra = v(ad) / len(mem)
+                    if exp == "CHN" and y == 2024:
+                        extra += v("P188") * can24 / len(mem)
+                        idl.append("P188")
+                    rate += extra
+                    idl.append(ad)
+                    note += (f" Plus the EU's anti-dumping duty cap on {exp} GOES ({v(ad):.3f}, {ad}; a minimum import price below which it applies, P135-P137)"
+                             + (" and Canada's 25% surtax on Chinese GOES from 2024-10-22 (P188)" if exp == "CHN" and y == 2024 else "")
+                             + f", each on one of {len(mem)} members: +{extra:.4f}." + (" Russia's rate stands for the rest of the world." if exp == "ROW" else ""))
+                if imp == "CHN" and good == "goes" and exp == "ALLY":
+                    ad = (v("P192") + v("P194") + v("P195")) / 3
+                    rate += ad
+                    idl += ["P192", "P194", "P195", "P196"]
+                    note += f" Plus China's anti-dumping duties on Japanese, Korean and EU GOES (others' rates 0.457, 0.373, 0.463), mean {ad:.3f}, extended to 2027 (P196)."
+                if good == "reactor":
+                    note += " HS 8504.50 (inductors)."
+                add("tariff", f"tariff|{good}|{exp}->{imp}", exp, y, rate, "fraction ad valorem", "input",
+                    "derived" if len(idl) > 1 else "direct", ";".join(idl), note)
 
 # ---------------------------------------------------------------- trade (check)
 def tr(key, reg, y, val_, unit, ids, note):
@@ -517,11 +924,12 @@ for y in YRS:
         core = sum(DEM[y][r][c] * R[c][0] for c in CLS) * 1000
         print(y, r, "dem GVA", round(sum(DEM[y][r][c] for c in CLS if c != 'reactor'), 1), "core t", round(core), "cap GVA", round(sum(CAP[y][r][c] for c in CLS if c != 'reactor'), 1))
     wcore = sum(DEM[y][r][c] * R[c][0] for r in REG for c in CLS) * 1000
-    print(y, "WORLD core t", round(wcore), "intensity t/MVA", round(wcore / (iea(y) * 1000), 4))
+    print(y, "WORLD core t", round(wcore), "intensity t/MVA", round(wcore / (sum(DEM[y][r][c] for r in REG for c in CLS if c != 'reactor') * 1000), 4))
     uscore = {c: US[y][c] * R[c][0] * 1000 for c in CLS}
     print(y, "US core by class", {c: round(x) for c, x in uscore.items()})
 print("values", {c: round(val[c]) for c in CLS}, "adders", {c: round(adder[c]) for c in CLS}, "cn_ratio", round(cn_ratio, 3), "cx_val", round(cx_val), "FX", round(FX, 3))
 print("goes caps", goes_us, goes_chn, goes_row, goes_ally)
+print("PPI", PPI, "RATIO", {k: round(x, 3) for k, x in RATIO.items()})
 
 for y in YRS:
     capcore = {c: CAP[y]["US"][c] * R[c][0] * 1000 for c in CLS}

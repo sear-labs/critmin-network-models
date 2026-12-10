@@ -34,6 +34,7 @@ Hooks (all off by default):
                        the model chooses, at a holding cost; none is drawn in the last year, and it ends
                        with at least what it started with (STOCKPILE: options, defaults)
   * tariffs            ad valorem, by arc and stage or good, on the traded good's embedded value
+  * freight            trade cost by arc and stage or good, as a share of the traded good's embedded value
   * quad_cost, cost_curve, demand_curve, pools   rising costs, stepped supply and demand curves, shared capacity
   * demand_parts       a region's final demand (and its demand curve) split into named parts that share its balance
                        and price, a state as a part of national demand, say; parts_served() reports each part
@@ -258,7 +259,7 @@ def by_year(v, y):
 
 def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, losses=None, reserves=None, life=None,
           lead=None, route_share=None, extra_demand=None, base=None, quad_cost=None, cost_curve=None,
-          demand_curve=None, tariffs=None, pools=None, demand_parts=None):
+          demand_curve=None, tariffs=None, pools=None, demand_parts=None, freight=None):
     """Add the network to model m; returns (objective expression, handles).
 
     fix_int: integer solution from a previous solve; fixes the integers so the LP gives duals.
@@ -298,6 +299,10 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     tariffs: {(stage, exporter, importer) or (stage, good, exporter, importer): rate or {year: rate}}, ad valorem
       on the traded good's embedded value (a good's own key over its stage's).
       None adds nothing.
+    freight: {(stage, exporter, importer) or (stage, good, exporter, importer): share or {year: share}}, the trade
+      cost on that arc as a share of the traded good's embedded value, in place of params' ship_value_share there (a
+      good's own key over its stage's; a year without a share keeps ship_value_share). None: ship_value_share on
+      every arc, as before.
     pools: [{node: coef}], capacity shared by nodes of one region (routes to one good, or chemistries on one line):
       sum coef x output <= sum coef x capacity, in place of each node's own limit. coef puts the nodes' units on one
       basis (1 for nodes making the same good). A cost curve's nodes may include ("buy", good, region) for a base
@@ -362,6 +367,11 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     TARIFFS = dict(tariffs or {})                  # {(stage, exporter, importer): ad valorem rate, or by year}
     if {k[0] for k in TARIFFS} - set(STG):
         raise ValueError(f"tariffs: stages {sorted({k[0] for k in TARIFFS} - set(STG))} are not the network's")
+    FREIGHT = dict(freight or {})                  # {(stage, exporter, importer): share of value, or by year}
+    if {k[0] for k in FREIGHT} - set(STG):
+        raise ValueError(f"freight: stages {sorted({k[0] for k in FREIGHT} - set(STG))} are not the network's")
+    if any(not 3 <= len(k) <= 4 for k in FREIGHT):
+        raise ValueError("freight: keys are (stage, exporter, importer) or (stage, good, exporter, importer)")
     BASE = {**nt.get("base", {}), **(base or {})}  # {good: spec}: bought at a price, no chain behind it
     if set(BASE) - set(GDS):
         raise ValueError(f"base: {sorted(set(BASE) - set(GDS))} are not goods of the network")
@@ -661,7 +671,13 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
                 i, j = a[-2], a[-1]
                 if j != r:
                     continue
-                tot += quicksum((kappa * value(s, a, y) * w(y)) * flow[s][k, y] for y in Y)   # trade cost
+                fk = (s, a[-3], i, j) if (s, a[-3], i, j) in FREIGHT else (s, i, j)
+                if fk in FREIGHT:                  # the arc's own trade cost share, where given
+                    fv = FREIGHT[fk]
+                    sh = {y: (fv.get(y, kappa) if isinstance(fv, dict) else fv) for y in Y}
+                else:
+                    sh = {y: kappa for y in Y}
+                tot += quicksum((sh[y] * value(s, a, y) * w(y)) * flow[s][k, y] for y in Y)   # trade cost
                 tk = (s, a[-3], i, j) if (s, a[-3], i, j) in TARIFFS else (s, i, j)
                 if tk in TARIFFS:
                     tot += quicksum((by_year(TARIFFS[tk], y) * value(s, a, y) * w(y)) * flow[s][k, y]
@@ -1062,7 +1078,8 @@ def combine(parts, demand="sum"):
         if set(n) - known:
             raise ValueError(f"combine: network {i} has keys combine() does not merge: {sorted(set(n) - known)}")
     p_known = {"regions", "init_cap", "cap_max", "alpha_stage", "build_life"} | set(PARAMS_WHOLE)
-    o_known = {"limits", "stockpile", "losses", "lead", "extra_demand", "tariffs"} | set(OPTS_LISTS) | set(OPTS_BY_ITEM)
+    o_known = ({"limits", "stockpile", "losses", "lead", "extra_demand", "tariffs", "freight"} | set(OPTS_LISTS)
+               | set(OPTS_BY_ITEM))
     for i, (p, o) in enumerate(zip(prms, opts)):
         if set(p) - p_known:
             raise ValueError(f"combine: network {i}'s params have keys combine() does not merge: {sorted(set(p) - p_known)}")
@@ -1164,6 +1181,10 @@ def combine(parts, demand="sum"):
         sw = [{k: v for k, v in o.get("tariffs", {}).items() if len(k) == 3} for o in opts]
         gd = [{k: v for k, v in o.get("tariffs", {}).items() if len(k) == 4} for o in opts]
         opt["tariffs"] = {**_by_stage("tariffs", st, sw, lambda k: k[0]), **_union("tariffs", gd)}
+    if any("freight" in o for o in opts):          # the same rule as tariffs
+        sw = [{k: v for k, v in o.get("freight", {}).items() if len(k) == 3} for o in opts]
+        gd = [{k: v for k, v in o.get("freight", {}).items() if len(k) == 4} for o in opts]
+        opt["freight"] = {**_by_stage("freight", st, sw, lambda k: k[0]), **_union("freight", gd)}
     if any("extra_demand" in o for o in opts):
         xd = {}
         for o in opts:

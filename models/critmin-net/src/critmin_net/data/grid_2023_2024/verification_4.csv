@@ -1,0 +1,148 @@
+id,file,verdict,value_found,unit_found,location_found,std_ok,note
+Y52,installed_fleet_major.csv,confirmed,906451,万千伏安,"Table 3-17, PDF p103 (book p95), 2022 总计 铭牌容量",yes,2022 总计 906451; x10 = 9064510 MVA. Definition p104: 属于供电企业产权的降压变的容量.
+Y53,installed_fleet_major.csv,confirmed,955608,万千伏安,"Table 3-17, PDF p103 (book p95), 2023 总计 铭牌容量",yes,2023 总计 955608; x10 = 9556080 MVA.
+Y94,installed_fleet_major.csv,confirmed,27550,万千伏安 (derived),"Table 4-26, PDF p135 (book p127), 2023 column",yes,2023: 1000kV 1200 + 750kV 1530 + 500kV 13117 + 330kV 1077 + 220kV 10626 = 27550 -> 275500 MVA. Inputs and sum check.
+Y96,installed_fleet_major.csv,confirmed,37067,万千瓦,"Table 1-2 续表2, PDF p14 (book p6), 六、新增发电装机容量 2023",,2023 37067 (2022: 19849).
+Y100,installed_fleet_major.csv,confirmed,6610,万千瓦,"Table 1-2 续表2, PDF p14, 火电 2023",,火电 6610.
+Y102,installed_fleet_major.csv,confirmed,139,万千瓦,"Table 1-2 续表2, PDF p14, 核电 2023",,核电 139.
+Y104,installed_fleet_major.csv,confirmed,7622,万千瓦,"Table 1-2 续表2, PDF p14, 风电 2023",,风电 7622.
+Y106,installed_fleet_major.csv,confirmed,21753,万千瓦,"Table 1-2 续表2, PDF p14, 太阳能发电 2023",,太阳能发电 21753.
+Y110,installed_fleet_major.csv,confirmed,32119,万千伏安,PDF p7 (investment paragraph),yes,"""全国新增220 千伏及以上变电设备容量（交流）32119 万千伏安，比上年多投产4569 万千伏安""."
+Y112,installed_fleet_major.csv,confirmed,4.3,亿千瓦,PDF p5,,"""全国新增发电装机容量4.3 亿千瓦，再创历史新高，比上年多投产6255 万千瓦""."
+Y113,installed_fleet_major.csv,confirmed,3.6,亿千瓦,PDF p5,,"""风电和太阳能发电全年合计新增装机3.6 亿千瓦，占新增发电装机总容量的比重达到82.6%""."
+Y120,installed_fleet_major.csv,confirmed,37.3,亿千伏安,"2019 report, PDF p7",yes,"""2019 年，全国10 千伏用户总容量37.3 亿千伏安，同比增长9.9%"". 37.3e8 kVA = 3,730,000 MVA."
+Y122,installed_fleet_major.csv,confirmed,55.70,亿千伏安,"2023 report, Table 5-1, PDF p138",yes,"用户总容量 全口径 55.70 (城网 15.05, 农网 40.65)."
+Y124,installed_fleet_major.csv,confirmed,59.76,亿千伏安,"2024 report, Table 5-1, PDF p143",yes,"用户总容量 全口径 59.76 (城网 15.96, 农网 43.8)."
+Y127,installed_fleet_major.csv,confirmed,7124,台,"2024 report, Table 3-3, PDF p85 (book p79)",yes,"<5 综合 7124 (220 kV 4234, 330 kV 220, 500 kV 2287)."
+Y128,installed_fleet_major.csv,confirmed,5578,台,"2024 report, Table 3-3, PDF p85",yes,5-10 综合 5578.
+Y129,installed_fleet_major.csv,confirmed,10929,台,"2024 report, Table 3-3, PDF p85",yes,10-20 综合 10929; text: 投运时间在10 年以上20 年以内的数量最多，为10929 台.
+Y130,installed_fleet_major.csv,confirmed,2412,台,"2024 report, Table 3-3, PDF p85",yes,>=20 综合 2412.
+Y131,installed_fleet_major.csv,corrected,278.740,百台年,"2024 report, Figure 3-3, PDF p83; text PDF p82",no,"Published value right (series 195.217...278.740; 9.551% p.a. on PDF p82). Change unit_std from ""units"" to ""unit-years"" (27874 unit-years). Appendix PDF p178 lists 变压器 综合 27409 units alongside 278.74 百台年."
+Y201,installed_fleet_major.csv,confirmed,44110,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 765kV 2022",yes,"Page script gridData, column group 변압기 용량(MVA), 765kV 2022 = 44110."
+Y202,installed_fleet_major.csv,confirmed,144970,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 345kV 2022",yes,"Page script gridData, column group 변압기 용량(MVA), 345kV 2022 = 144970."
+Y203,installed_fleet_major.csv,confirmed,158240,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 154kV 2022",yes,"Page script gridData, column group 변압기 용량(MVA), 154kV 2022 = 158240."
+Y205,installed_fleet_major.csv,confirmed,46110,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 765kV 2023",yes,"Page script gridData, column group 변압기 용량(MVA), 765kV 2023 = 46110."
+Y206,installed_fleet_major.csv,confirmed,146470,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 345kV 2023",yes,"Page script gridData, column group 변압기 용량(MVA), 345kV 2023 = 146470."
+Y207,installed_fleet_major.csv,confirmed,160480,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 154kV 2023",yes,"Page script gridData, column group 변압기 용량(MVA), 154kV 2023 = 160480."
+Y209,installed_fleet_major.csv,confirmed,46110,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 765kV 2024",yes,"Page script gridData, column group 변압기 용량(MVA), 765kV 2024 = 46110."
+Y210,installed_fleet_major.csv,confirmed,154040,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 345kV 2024",yes,"Page script gridData, column group 변압기 용량(MVA), 345kV 2024 = 154040."
+Y211,installed_fleet_major.csv,confirmed,168502,MVA,"EPSIS 변전설비 page, grid 변압기 용량(MVA) 154kV 2024",yes,"Page script gridData, column group 변압기 용량(MVA), 154kV 2024 = 168502."
+Y232,installed_fleet_major.csv,confirmed,139265043,kVA,"EPSIS 배전설비 grid, 변압기 용량(kVA), 2022",yes,"2022 용량 139265043 kVA, 대수 2489919. /1000 = 139265 MVA."
+Y234,installed_fleet_major.csv,confirmed,143348963,kVA,"EPSIS 배전설비 grid, 변압기 용량(kVA), 2023",yes,"2023 용량 143348963 kVA, 대수 2535770."
+Y236,installed_fleet_major.csv,confirmed,148176184,kVA,"EPSIS 배전설비 grid, 변압기 용량(kVA), 2024",yes,"2024 용량 148176184 kVA, 대수 2589039."
+Y240,installed_fleet_major.csv,confirmed,217571,MVA,"TEİAŞ 2022 report, Tablo 6, PDF p20",yes,"TOPLAM 781 merkez, 2.096 transformatör, 217.571 MVA (400 kV 87.842,5; 154 kV 129.465,5; 66 kV 263)."
+Y243,installed_fleet_major.csv,confirmed,225054.5,MVA,"TEİAŞ 2023 report, Tablo 6, PDF p22",yes,"TOPLAM 793 / 2.146 / 225.054,5 MVA. Row rounds to 225054; fine."
+Y246,installed_fleet_major.csv,confirmed,230469.79,MVA,"TEİAŞ 2024 report, Tablo 6, book p30 (PDF p38; page has no text layer, read from render)",yes,"TOPLAM 800 / 2.184 / 230.469,79 MVA (400 kV 92.002,5; 154 kV 138.219,5; 66 kV 247,55). Rounds to 230470."
+Y253,installed_fleet_major.csv,confirmed,237287.0,MVA,"TEDAŞ 2024 sector report, Tablo 2, book p12 (PDF p16)",yes,"TÜRKİYE TOPLAMI TOPLAM: 568.738 adet, 237.287,0 MVA (2023). = 100.370,2 (dağıtım şirketleri) + 136.916,9."
+Y259,installed_fleet_major.csv,confirmed,168981,MVA,"CFE Informe Anual 2024, p77 (PDF p80); table PDF p79",yes,"""2,317 Subestaciones al cierre del año 2024, con una capacidad de transformación de 168,981 MVA´s""; +3,989 MVA."
+Y261,installed_fleet_major.csv,confirmed,164992,MVA,"CFE Informe Anual 2023, p117 (PDF p121); table PDF p120",yes,"""2,302 Subestaciones al cierre de 2023, con una capacidad de transformación de 164,992 MVA´s""."
+Y263,installed_fleet_major.csv,confirmed,81284,MVA,"CFE Informe Anual 2024, PDF p100",yes,"""3,335 transformadores de potencia con 81,284 MVA, 39 transformadores más que en 2023""."
+Y264,installed_fleet_major.csv,confirmed,79812,MVA,"CFE Informe Anual 2023, PDF p138",yes,"""3,296 transformadores de potencia con 79,812 MVA""."
+Y265,installed_fleet_major.csv,confirmed,60912,MVA,"CFE Informe Anual 2024, PDF p100",yes,"""1,660,977 transformadores de distribución con 60,912 MVA""."
+Y266,installed_fleet_major.csv,confirmed,60010,MVA,"CFE Informe Anual 2023, PDF p138",yes,"""1,640,728 transformadores de distribución con 60,010 MVA""."
+Y409,installed_fleet_major.csv,confirmed,123.21,GW,"Ember global yearly CSV, Mexico Total generation 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): Mexico Total generation 2023 = 123.21 GW.
+Y321,installed_fleet_major.csv,confirmed,471.19,GW,"Ember global yearly CSV, India Total generation 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): India Total generation 2023 = 471.19 GW.
+Y320,installed_fleet_major.csv,confirmed,452.1,GW,"Ember global yearly CSV, India Total generation 2022, Capacity (GW)",,Fresh download (identical bytes to collector copy): India Total generation 2022 = 452.1 GW.
+Y423,installed_fleet_major.csv,confirmed,1224.93,GW,"Ember global yearly CSV, United States Total generation 2022, Capacity (GW)",,Fresh download (identical bytes to collector copy): United States Total generation 2022 = 1224.93 GW.
+Y334,installed_fleet_major.csv,confirmed,309.41,GW,"Ember global yearly CSV, Japan Total generation 2021, Capacity (GW)",,Fresh download (identical bytes to collector copy): Japan Total generation 2021 = 309.41 GW.
+Y422,installed_fleet_major.csv,confirmed,1205.02,GW,"Ember global yearly CSV, United States Total generation 2021, Capacity (GW)",,Fresh download (identical bytes to collector copy): United States Total generation 2021 = 1205.02 GW.
+Y336,installed_fleet_major.csv,confirmed,316.64,GW,"Ember global yearly CSV, Japan Total generation 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): Japan Total generation 2023 = 316.64 GW.
+Y337,installed_fleet_major.csv,confirmed,319.54,GW,"Ember global yearly CSV, Japan Total generation 2024, Capacity (GW)",,Fresh download (identical bytes to collector copy): Japan Total generation 2024 = 319.54 GW.
+Y297,installed_fleet_major.csv,confirmed,14.750,MVA,ONS PAR/PEL 2024 Sumário Executivo page (ciclo 2025-2029),yes,"""contempla cerca de 1.260 km de novas linhas de transmissão e 14.750 MVA de novos transformadores"" = 14,750 MVA."
+Y256,installed_fleet_major.csv,confirmed,136916.9,MVA,"TEDAŞ 2024 sector report, Tablo 2, book p12 (PDF p16)",yes,"3. ŞAHISLAR VE OSB'LER TOPLAM: 336.887 adet, 136.916,9 MVA."
+Y432,installed_fleet_major.csv,confirmed,147.52,GW,"Ember global yearly CSV, United States Wind 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): United States Wind 2023 = 147.52 GW.
+Y116,installed_fleet_major.csv,confirmed,82.1,亿千伏安,"Sina Finance republication, section 六 (grid)",yes,"""全国电网35千伏及以上变电设备容量82.1亿千伏安，同比增长6.7%"". 82.1e8 kVA = 8,210,000 MVA."
+Y15,installed_fleet_major.csv,confirmed,19785,万千伏安,"Table 3-17, PDF p102 (book p94), 2020 750千伏",yes,"750千伏 2020: 59 座, 19785 万千伏安."
+Y388,installed_fleet_major.csv,confirmed,11.81,GW,"Ember global yearly CSV, Türkiye Wind 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): Türkiye Wind 2023 = 11.81 GW.
+Y428,installed_fleet_major.csv,confirmed,139.93,GW,"Ember global yearly CSV, United States Solar 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): United States Solar 2023 = 139.93 GW.
+Y111,installed_fleet_major.csv,confirmed,27550,万千伏安 (derived),PDF p7,yes,32119 - 4569 = 27550 -> 275500 MVA; equals yearbook Table 4-26 2023 sum (checked).
+Y434,installed_fleet_major.csv,confirmed,19.91,GW (derived),"Ember CSV, United States Total generation 2022 and 2021",,1224.93 - 1205.02 = 19.91; both inputs confirmed.
+Y370,installed_fleet_major.csv,confirmed,1.9,GW,"Ember global yearly CSV, Russia Solar 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): Russia Solar 2023 = 1.9 GW.
+Y194,installed_fleet_major.csv,confirmed,326329.4,MVA,"EPSIS 변전설비 grid, 변압기 용량(MVA) 계, 2019",yes,"Source prints 326329.4 (765 38117.4, 345 138597.2, 154 149380.8, 66 140, 22 94); 변압기 수 계 2801. Row rounds to 326329; fine."
+Y134,installed_fleet_major.csv,confirmed,9.2,亿千伏安,13th FYP PDF p16 (printed p11),yes,"""全国新增500 千伏及以上交流线路9.2 万公里，变电容量9.2 亿千伏安"" = 920,000 MVA."
+Y399,installed_fleet_major.csv,confirmed,53.11,GW,"Ember global yearly CSV, Brazil Solar 2024, Capacity (GW)",,Fresh download (identical bytes to collector copy): Brazil Solar 2024 = 53.11 GW.
+Y68,installed_fleet_major.csv,confirmed,1530,万千伏安,"Table 4-26, PDF p135 (book p127), 2023 750千伏",yes,Also in Table 1-2 (PDF p14). 1530 x10 = 15300 MVA.
+Y331,installed_fleet_major.csv,confirmed,17.01,GW (derived),"Ember CSV, India Total generation 2022 and 2021",,452.1 - 435.09 = 17.01; both inputs confirmed.
+Y281,installed_fleet_major.csv,confirmed,23256,MVA (derived),"ONS CAPACIDADE_TRANSFORMACAO.csv, 2,049 rows",yes,"Recomputed: 89 transformers entering 2023, 23256.0 MVA (BASICA 20001 + COMPLEMENTAR 3255); primaries 230/345/500 kV."
+Y341,installed_fleet_major.csv,confirmed,89.6,GW,"Ember global yearly CSV, Japan Solar 2024, Capacity (GW)",,Fresh download (identical bytes to collector copy): Japan Solar 2024 = 89.6 GW.
+Y286,installed_fleet_major.csv,confirmed,2273,MVA (derived),"ONS CAPACIDADE_TRANSFORMACAO.csv, dat_desativacao",yes,"Recomputed: 18 transformers deactivated in 2024, 2273.0 MVA."
+Y54,installed_fleet_major.csv,confirmed,31915,万千伏安,"Table 4-26, PDF p135 (book p127), 2019 合计",yes,"2019 合计 31915 (110 kV incl. 66 kV and above, AC)."
+Y425,installed_fleet_major.csv,confirmed,1293.8,GW,"Ember global yearly CSV, United States Total generation 2024, Capacity (GW)",,Fresh download (identical bytes to collector copy): United States Total generation 2024 = 1293.8 GW.
+Y29,installed_fleet_major.csv,confirmed,226101,万千伏安,"Table 3-17, PDF p102 (book p94), 2019 220千伏",yes,"220千伏 2019: 6714 座, 226101 万千伏安."
+Y235,installed_fleet_major.csv,confirmed,2535770,개,"EPSIS 배전설비 grid, 변압기 대수(개), 2023",yes,2023 대수 2535770.
+Y167,installed_fleet_major.csv,confirmed,21000,MVA,"CEA trans7-2025-03 PDF p2, TOTAL 765 kV",yes,"TOTAL 765 kV 21000 (central 16500, state 1500, private 3000), FY 2024-25."
+Y339,installed_fleet_major.csv,confirmed,83.06,GW,"Ember global yearly CSV, Japan Solar 2022, Capacity (GW)",,Fresh download (identical bytes to collector copy): Japan Solar 2022 = 83.06 GW.
+Y304,installed_fleet_major.csv,confirmed,"1 693,48",МВт,"SO UPS 2024 report, section 2, PDF p4",,"""вводом нового оборудования – 1 693,48 МВт"" (ЕЭС России, 2024)."
+Y407,installed_fleet_major.csv,confirmed,106.6,GW,"Ember global yearly CSV, Mexico Total generation 2021, Capacity (GW)",,Fresh download (identical bytes to collector copy): Mexico Total generation 2021 = 106.6 GW.
+Y371,installed_fleet_major.csv,confirmed,2.26,GW,"Ember global yearly CSV, Russia Solar 2024, Capacity (GW)",,Fresh download (identical bytes to collector copy): Russia Solar 2024 = 2.26 GW.
+Y92,installed_fleet_major.csv,confirmed,1800,万千瓦,"Table 4-28, PDF p137 (book p129), 2022 合计; also Table 1-2 PDF p14",,2022 合计 1800 (all ±800 kV 1600 + ±500 kV 200 per Table 1-2).
+Y325,installed_fleet_major.csv,confirmed,73.05,GW,"Ember global yearly CSV, India Solar 2023, Capacity (GW)",,Fresh download (identical bytes to collector copy): India Solar 2023 = 73.05 GW.
+Y198,installed_fleet_major.csv,confirmed,353166,MVA,"EPSIS 변전설비 grid, 변압기 용량(MVA) 계, 2023",yes,"765 46110, 345 146470, 154 160480, 66 0, 22 106; 변압기 수 계 2994."
+Z14,installed_fleet_other.csv,confirmed,169.190,MVA,"PDF p.15 (printed p.13), Tabella 2 Dettaglio Stazioni, Totale row",yes,"Potenza trasformata total 169.190 MVA (793 transformers, 910 stations); RTN owned by Terna at 30 giugno 2024 (p.14 text)."
+Z16,installed_fleet_other.csv,confirmed,113.654,MVA,"p.1, consistenza di rete table (Cabine primarie / Trasformatori AT/MT)",yes,"Data aggiornati al 31/12/2023; 3.703 AT/MT transformers, 1.795 cabine primarie."
+Z18,installed_fleet_other.csv,confirmed,89.264,MVA,"p.1, consistenza di rete table (Cabine secondarie / Trasformatori MT/BT)",yes,At 31/12/2023; 390.752 MT/BT transformers.
+Z20,installed_fleet_other.csv,confirmed,116.630,MVA,"p.1, consistenza di rete table (Trasformatori AT/MT)",yes,Data aggiornati al 31/12/2024; 3.756 AT/MT transformers.
+Z22,installed_fleet_other.csv,confirmed,91.097,MVA,"p.1, consistenza di rete table (Trasformatori MT/BT)",yes,At 31/12/2024; 392.377 MT/BT transformers.
+Z62,installed_fleet_other.csv,confirmed,"488,074",MVA,"p.4, Transmission chart Transformers capacity (in MVA), 2023 bar",yes,"Chart 488,074 (2023) / 497,902 (2024); text: y-o-y growth 2.0%."
+Z63,installed_fleet_other.csv,confirmed,"497,902",MVA,"p.4, Transmission chart and bullet",yes,"""The cumulative substations capacity reached 497,902 MVA"" (2024)."
+Z69,installed_fleet_other.csv,confirmed,"351,509",MVA,"p.5, Distribution chart Transformers capacity (in MVA), 2023 bar",yes,"Chart 351,509 (2023) / 378,624 (2024)."
+Z70,installed_fleet_other.csv,confirmed,"378,624",MVA,"p.5, Distribution chart and bullet",yes,"""7.7% rise in distribution transformer capacity, reaching 378,624 MVA at year-end."""
+Z86,installed_fleet_other.csv,confirmed,160 748,MVA,"PDF p.141, Technical statistics, Total transmission transformer capacity, 2024 column",yes,"Column positions checked: 2025=161 223, 2024=160 748, 2023=160 468."
+Z87,installed_fleet_other.csv,confirmed,146 927,MVA,"PDF p.141, Technical statistics, Total distribution transformer capacity, 2024 column",yes,"2025=147 387, 2024=146 927."
+Z89,installed_fleet_other.csv,confirmed,160 468,MVA,"PDF p.141, Technical statistics, Total transmission transformer capacity, 2023 column",yes,2023 column = 160 468.
+Z286,installed_fleet_other.csv,confirmed,"25,950 + 8,150 + 37,190 = 71,290",MVA,"PDF p.200 (printed 188), Table 47(B), 2023 column",yes,"Inputs and sum checked on page image. HVDC row (4,000 in 2023-24) excluded, consistent with the good label."
+Z287,installed_fleet_other.csv,confirmed,"25,950 + 8,150 + 38,460 = 72,560",MVA,"PDF p.200, Table 47(B), 2024 column",yes,Inputs and sum checked on page image.
+Z290,installed_fleet_other.csv,confirmed,"59,228.95",MVA,"PDF p.231 (printed 219), Table 81, block ""Total in CPPA-G System"", 2022, Capacity Total",yes,"=57,777.10+1,243.85+208.00; 2,227 transformers. Source labels the block ""Total in CPPA-G System"" (excl. KE)."
+Z291,installed_fleet_other.csv,confirmed,"60,878.35",MVA,"PDF p.231, Table 81, Total in CPPA-G System, 2023",yes,"2,265 transformers."
+Z292,installed_fleet_other.csv,confirmed,"62,447.35",MVA,"PDF p.231, Table 81, Total in CPPA-G System, 2024",yes,"2,311 transformers."
+Z300,installed_fleet_other.csv,corrected,"6,803.00",MVA,"PDF p.231, Table 81, KE block, 2022, Capacity Total column",no,"6,724.00 is the 132 kV column only, but the good is 132/66 kV and the 179-unit count includes 4 x 66 kV units (79 MVA). Change value to Total 6,803.00, or relabel good as 132 kV only and count 175."
+Z301,installed_fleet_other.csv,corrected,"6,965.00",MVA,"PDF p.231, Table 81, KE block, 2023, Capacity Total column",no,"6,886.00 is 132 kV column only; Total (132+66 kV) is 6,965.00, matching the 181-unit count and the DISCO rows, which use Total. Change value or relabel good (132 kV: 177 units)."
+Z302,installed_fleet_other.csv,corrected,"7,095.00",MVA,"PDF p.231, Table 81, KE block, 2024, Capacity Total column",no,"7,016.00 is 132 kV column only; Total (132+66 kV) is 7,095.00, matching the 184-unit count. Change value or relabel good (132 kV: 180 units)."
+Z306,installed_fleet_other.csv,confirmed,"55,786,521",kVA,"PDF p.232 (printed 220), Table 82, Total in CPPA-G System, 2022",yes,"Header is printed clearly as ""Capacity of Distribution Transformers (kVA)"" (garbled only in text layer); 859,405 units."
+Z308,installed_fleet_other.csv,confirmed,"59,448,611",kVA,"PDF p.232, Table 82, Total in CPPA-G System, 2023",yes,"896,474 units."
+Z310,installed_fleet_other.csv,confirmed,"63,050,822",kVA,"PDF p.232, Table 82, Total in CPPA-G System, 2024",yes,"916,925 units."
+Z604,installed_fleet_other.csv,confirmed,106.56 - 103.19 = 3.37,GW,"Ember yearly CSV, Area=United Kingdom, Electricity source=Total generation, Capacity (GW), 2024 and 2023",yes,Inputs and difference match the file.
+Z1231,installed_fleet_other.csv,confirmed,505.27,GW,"Ember yearly CSV, Area=India, Year=2024, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1213,installed_fleet_other.csv,confirmed,3193.18,GW,"Ember yearly CSV, Area=China, Year=2024, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1258,installed_fleet_other.csv,confirmed,125.25,GW,"Ember yearly CSV, Area=Mexico, Year=2024, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1247,installed_fleet_other.csv,confirmed,138.72,GW,"Ember yearly CSV, Area=South Korea, Year=2022, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1238,installed_fleet_other.csv,confirmed,314.86,GW,"Ember yearly CSV, Area=Japan, Year=2022, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1061,installed_fleet_other.csv,confirmed,1067.69,GW,"Ember yearly CSV, Area=EU, Year=2023, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1239,installed_fleet_other.csv,confirmed,316.64,GW,"Ember yearly CSV, Area=Japan, Year=2023, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1043,installed_fleet_other.csv,confirmed,8720.75 - 8147.61 = 573.14,GW,"Ember yearly CSV, Area=World, Electricity source=Total generation, Capacity (GW), 2023 and 2022",yes,Inputs and difference match the file.
+Z1256,installed_fleet_other.csv,confirmed,121.37,GW,"Ember yearly CSV, Area=Mexico, Year=2022, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z620,installed_fleet_other.csv,confirmed,149.15,GW,"Ember yearly CSV, Area=Canada, Year=2022, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1230,installed_fleet_other.csv,confirmed,471.19,GW,"Ember yearly CSV, Area=India, Year=2023, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1257,installed_fleet_other.csv,confirmed,123.21,GW,"Ember yearly CSV, Area=Mexico, Year=2023, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z601,installed_fleet_other.csv,confirmed,103.19,GW,"Ember yearly CSV, Area=United Kingdom, Year=2023, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1229,installed_fleet_other.csv,confirmed,452.1,GW,"Ember yearly CSV, Area=India, Year=2022, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z229,installed_fleet_other.csv,confirmed,"6,70%",%/yr,"PDF p.197, IKK Penambahan Gardu Induk",yes,"""realisasi penambahan gardu induk ... sekitar 6.170 MVA ... tumbuh 6,70% ... pada tahun 2024""; 5-yr avg 5,31%."
+Z1091,installed_fleet_other.csv,confirmed,508.63,GW,"Ember yearly CSV, Area=Asia, Year=2023, Electricity source=Wind, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1220,installed_fleet_other.csv,confirmed,1224.93,GW,"Ember yearly CSV, Area=United States, Year=2022, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z696,installed_fleet_other.csv,confirmed,41.7,GW,"Ember yearly CSV, Area=United Arab Emirates, Year=2023, Electricity source=Fossil, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z867,installed_fleet_other.csv,confirmed,3.72,GW,"Ember yearly CSV, Area=Pakistan, Year=2024, Electricity source=Solar, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1038,installed_fleet_other.csv,confirmed,4464.05 - 4383.6 = 80.45,GW,"Ember yearly CSV, Area=World, Electricity source=Fossil, Capacity (GW), 2023 and 2022",yes,Inputs and difference match the file.
+Z516,installed_fleet_other.csv,confirmed,4.23,GW,"Ember yearly CSV, Area=Sweden, Year=2023, Electricity source=Fossil, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z185,installed_fleet_other.csv,confirmed,50,years,Padmount transformers section,yes,"""Life span: 50 years; Number in service: 23,500""."
+Z73,installed_fleet_other.csv,confirmed,"497,120",MVA,"p.4, Transmission chart Transformers capacity (in MVA), Q3 2024 bar",yes,"Chart: 497,120 (Q3 2024) / 529,382 (Q3 2025). Value is end-Q3 2024 as labelled."
+Z708,installed_fleet_other.csv,confirmed,0.81 - 0.81 = 0.0,GW,"Ember yearly CSV, Area=Qatar, Electricity source=Solar, Capacity (GW), 2023 and 2022",yes,"Inputs and difference match the file. Zero change is genuine in the file (0.81 both years); likely carried forward, as the row says."
+Z57,installed_fleet_other.csv,confirmed,128,substations,p.10,yes,"""Finland's main grid comprises some 14,500 kilometres of transmission lines and 128 substations."" Substations, not transformers."
+Z677,installed_fleet_other.csv,confirmed,97.75,GW,"Ember yearly CSV, Area=Saudi Arabia, Year=2024, Electricity source=Fossil, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1156,installed_fleet_other.csv,confirmed,345.7,GW,"Ember yearly CSV, Area=Middle East, Year=2023, Electricity source=Fossil, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z704,installed_fleet_other.csv,confirmed,53.88 - 51.92 = 1.96,GW,"Ember yearly CSV, Area=United Arab Emirates, Electricity source=Total generation, Capacity (GW), 2024 and 2023",yes,Inputs and difference match the file.
+Z183,installed_fleet_other.csv,confirmed,75,years,Overhead transformers section,yes,"""Life span: 75 years; Number in service: 165,000""."
+Z398,installed_fleet_other.csv,confirmed,74.8 - 73.06 = 1.74,GW,"Ember yearly CSV, Area=Germany, Electricity source=Fossil, Capacity (GW), 2023 and 2022",yes,Inputs and difference match the file.
+Z419,installed_fleet_other.csv,confirmed,22.57 - 23.76 = -1.19,GW,"Ember yearly CSV, Area=France, Electricity source=Fossil, Capacity (GW), 2024 and 2023",yes,Inputs and difference match the file.
+Z1086,installed_fleet_other.csv,confirmed,842.9,GW,"Ember yearly CSV, Area=Asia, Year=2023, Electricity source=Solar, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z285,installed_fleet_other.csv,confirmed,"25,500 + 7,200 + 35,360 = 68,060",MVA,"PDF p.200, Table 47(B), 2022 column",yes,Inputs and sum checked on page image.
+Z817,installed_fleet_other.csv,confirmed,86.11,GW,"Ember yearly CSV, Area=Indonesia, Year=2024, Electricity source=Fossil, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1130,installed_fleet_other.csv,confirmed,43.37,GW,"Ember yearly CSV, Area=Latin America and Caribbean, Year=2022, Electricity source=Wind, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z678,installed_fleet_other.csv,confirmed,97.75 - 97.63 = 0.12,GW,"Ember yearly CSV, Area=Saudi Arabia, Electricity source=Fossil, Capacity (GW), 2023 and 2022",yes,Inputs and difference match the file.
+Z444,installed_fleet_other.csv,confirmed,135.95 - 130.2 = 5.75,GW,"Ember yearly CSV, Area=Italy, Electricity source=Total generation, Capacity (GW), 2024 and 2023",yes,Inputs and difference match the file.
+Z265,installed_fleet_other.csv,confirmed,"25,500",MVA,"PDF p.200, Table 47(B), Total Capacity (MVA) of Power Transformers (500/220 kV), 2022",yes,"46 transformers, as on 30 June 2022."
+Z409,installed_fleet_other.csv,confirmed,25.46 - 20.12 = 5.34,GW,"Ember yearly CSV, Area=France, Electricity source=Solar, Capacity (GW), 2024 and 2023",yes,Inputs and difference match the file.
+Z217,installed_fleet_other.csv,confirmed,"22,032",MVA,"PDF p.8, Southern Power Grid managed by EVNSPC table, 110kV transformers, 2023",yes,"2024 value 23,951 MVA."
+Z349,installed_fleet_other.csv,confirmed,38.3,GW,"p.3, Solar energy",yes,"""the United States added 38.3 GW of solar capacity in 2024 - a 54.0% increase""."
+Z1042,installed_fleet_other.csv,confirmed,9379.5,GW,"Ember yearly CSV, Area=World, Year=2024, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
+Z1158,installed_fleet_other.csv,confirmed,345.7 - 334.88 = 10.82,GW,"Ember yearly CSV, Area=Middle East, Electricity source=Fossil, Capacity (GW), 2023 and 2022",yes,Inputs and difference match the file.
+Z741,installed_fleet_other.csv,confirmed,20.29,GW,"Ember yearly CSV, Area=Kuwait, Year=2023, Electricity source=Total generation, Capacity (GW)",yes,Matches the file (one row for this area/year/source).
