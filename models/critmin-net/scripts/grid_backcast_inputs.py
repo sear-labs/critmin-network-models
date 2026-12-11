@@ -676,6 +676,68 @@ for y in YRS:
         add("capacity", "wire_capacity", r, y, 1.2 * need_wire, "t Cu-eq/yr", "input", "stand-in", "recipe;cap_mva rows",
             "No magnet-wire capacity row (GAPS). Rule: 1.2 x Cu-eq needed by the region's assembly capacity; copper and aluminium routes share it.")
 
+# ---------------------------------------------------------------- supply curve (input; grid.solve(curves=True))
+# Each region's assembly capacity in steps, cheapest first, then an emergency step above it. A step per maker whose
+# revenue per kVA is in the rows (the rest of the world: India's listed makers and Turkey's Astor; China: China XD
+# and TBEA), sized by its MVA made or sold and costed as the region's cost is (the US adder x the maker's
+# non-material cost per MVA against the US's); one step where the region has one cost source (US, MEX, ALLY). The
+# emergency step: output above capacity up to the US Census's emergency capacity (QPC: capacity utilisation over the
+# national emergency rate, NAICS 335), at the dearest step's cost plus the overtime premium (half of labour's cost,
+# labour 36% of manufacturing cost, T214). Cross-sectional and from makers' accounts: no 2023-24 share or trade.
+def mva_of(i):
+    """MVA behind a maker's revenue per kVA, from the derived row's note ('/ 29,118 MVA', '/ sales 18,322 <wan>kVA')."""
+    n = rows.loc[i, "note"].replace(",", "")
+    m = re.search("/ (?:sales |output )?([0-9.]+) ?(万|亿)?(kVA|MVA)", n)
+    x = float(m.group(1))
+    return x if m.group(3) == "MVA" else x * {"万": 1e4, "亿": 1e8}[m.group(2)] / 1e3
+
+
+MAKERS = {"ROW": {y: [("TARIL", "W590"), ("Voltamp", "W591"), ("Indo Tech", "W592"), ("Atlanta", "W593"), ("Astor", "W325")]
+                  for y in YRS},
+          "CHN": {2023: [("China XD", "W186"), ("TBEA", "W151")], 2024: [("China XD", "W187"), ("TBEA", "W152")]}}
+EM_IDS = {2023: ["N660", "N661", "N662"], 2024: ["N665", "N666", "N667"]}      # quarters with an emergency rate
+EMERG = {y: sum(v(i) for i in EM_IDS[y]) / sum(float(re.search("national emergency rate ([0-9.]+)", rows.loc[i, "note"]).group(1)) / 100
+                                                for i in EM_IDS[y]) for y in YRS}
+OT = 0.5                                          # overtime premium on labour (time and a half)
+
+
+def labour(r, c, y):
+    """labour cost per MVA (2019 basis): L_SH of the US value; Mexico at its pay; elsewhere scaled as the cost is."""
+    base = L_SH * val[c]
+    return base if r == "US" else base * WAGE[y] if r == "MEX" else base * RATIO[r, y]
+
+
+for y in YRS:
+    for r in REG:
+        for c in CLS:
+            u = "USD/MVAr" if c == "reactor" else "USD/MVA"
+            if r in MAKERS:
+                rc, yb, _, _, _ = REV[r]
+                yy = yb or y
+                steps = []
+                for name, i in MAKERS[r][y]:
+                    ratio = nonmat(v(i) * 1000, rc, goes_cost[yy][r]) / nonmat(val[rc] * PPI[yy], rc, goes_cost[yy]["US"])
+                    steps.append((adder[c] * ratio, mva_of(i), name, i, ratio))
+                steps.sort()
+                tot = sum(s[1] for s in steps)
+                rows_ = [(a, m / tot, "derived", f"{i};D9;D13;D14;D105",
+                          f"{name}: revenue {v(i):.2f} USD/kVA on {m:,.0f} MVA ({m / tot:.3f} of the named makers' MVA, applied to the region's capacity); "
+                          f"non-material cost {ratio:.3f} x the US's, x the US adder {adder[c]:,.0f}. A maker's revenue per kVA also carries its size mix: "
+                          "smaller units cost more per kVA.") for a, m, name, i, ratio in steps]
+            else:
+                amt = adder[c] if r == "US" else regcost(r, c, y)[0]
+                rows_ = [(amt, 1.0, "derived", "", "The region's one cost (the cost rows); no maker-level revenue per kVA in the rows.")]
+            top = rows_[-1][0]
+            em = EMERG[y] - 1
+            rows_.append((top + OT * labour(r, c, y), em, "stand-in" if r != "US" else "derived",
+                          "T214;" + ";".join(EM_IDS[y]) + (";X198;X199" if r == "MEX" else ""),
+                          f"Emergency step: {em:.3f} of capacity above it (US Census QPC {y}, NAICS 335: utilisation / national emergency rate, quarters "
+                          f"{'/'.join(EM_IDS[y])}; the US ratio for every region), at the dearest step {top:,.0f} + {OT} x labour {labour(r, c, y):,.0f} "
+                          f"(T214's 36% of the US value{', at Mexican pay' if r == 'MEX' else ', scaled as the cost is' if r != 'US' else ''})."))
+            for k, (a, sh, meth, ids, note) in enumerate(rows_):
+                add("curve", f"curve_share|{c}|{k}", r, y, sh, "fraction of capacity", "input", meth, ids, note)
+                add("curve", f"curve_adder_{'usd_per_mvar' if c == 'reactor' else 'usd_per_mva'}|{c}|{k}", r, y, a, u, "input", meth, ids, note)
+
 # ---------------------------------------------------------------- tariff (input)
 d24 = (366 - 270) / 366  # Sep 27 - Dec 31 2024
 TAR = []

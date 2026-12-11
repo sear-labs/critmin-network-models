@@ -117,8 +117,15 @@ def load(path=None):
             for c in CLASSES:
                 adder = get(f"assembly_adder_usd_per_mva|{c}", r, y)
                 cost[f"assembly_{c}", r, y] = (adder - recipe[c]["core"] * D111) / 1e3
+    curve = {}                                   # supply curves (network(curves=True)): steps as shares of capacity
+    for r in a[a.group == "curve"].itertuples():
+        kind, c, k = r.key.split("|")
+        e = curve.setdefault((c, r.region, int(r.year)), {}).setdefault(int(k), {})
+        e["share" if kind == "curve_share" else "cost"] = (float(r.value) if kind == "curve_share"
+                                                           else (float(r.value) - recipe[c]["core"] * D111) / 1e3)
+    curve = {key: [(b[k]["share"], b[k]["cost"]) for k in sorted(b)] for key, b in curve.items()}
     return dict(recipe=recipe, amorphous=am, capacity=cap, cost=cost, demand=demand, tariffs=tariffs(a),
-                freight=freight(a))
+                freight=freight(a), curve=curve)
 
 
 TARIFF_GOODS = {"goes": [('esteel', 'goes')], "cores": [('core', 'stacked'), ('core', 'wound')],
@@ -204,11 +211,15 @@ def cost_key(p):
     return f"assembly_{p[-1]}"
 
 
-def network(inputs, years=None, texas=None):
+def network(inputs, years=None, texas=None, curves=False):
     """(net, params, build options) for network.build(), from inputs (load()'s).
 
     texas: {(class, year): Texas's share of US demand} (or None): US demand split into parts 'TX' and 'rest_US'
-      (demand_parts), sharing the US balance and price."""
+      (demand_parts), sharing the US balance and price.
+    curves: each region's transformer assembly as a stepped supply curve (inputs["curve"], from the anchors' curve
+      rows): a step per maker whose revenue per kVA is in the rows, cheapest first, then an emergency step above
+      capacity at the overtime premium. The node's own cost becomes the cheapest step's, its capacity the steps'
+      sum, and network.build()'s cost_curve adds each step's cost over it. Off by default (one cost per region)."""
     Y = list(years or YEARS)
     net = sets(inputs)
     cap, cost = inputs["capacity"], inputs["cost"]
@@ -227,6 +238,19 @@ def network(inputs, years=None, texas=None):
         pc = {p[1:] + (r, y): float(cost[cost_key(p), r, y]) for p in net["processes"] if p[0] == s
               for r in REGIONS for y in Y}
         costs[s] = (pc, {k: 0.0 for k in pc}, {k: 0.0 for k in pc})
+    curve_terms = []
+    if curves:
+        for p in net["processes"]:
+            if p[0] != 'transformer':
+                continue
+            c = p[-1]
+            for r in REGIONS:
+                for y in Y:
+                    steps = inputs["curve"][c, r, y]
+                    base = cap[c, r, y]
+                    init_cap[p + (r,)][y] = base * sum(sh for sh, _ in steps)
+                    costs['transformer'][0][p[1:] + (r, y)] = steps[0][1]
+                    curve_terms.append(([p + (r,)], y, [(base * sh, cst - steps[0][1]) for sh, cst in steps]))
     net.update(years=Y, cost=costs, lumpy=False,
                demand={(('transformer', c), r, y): v for (c, r, y), v in inputs["demand"].items() if y in Y})
     params = dict(regions=list(REGIONS), alpha={r: 1.0 for r in REGIONS}, import_coef={r: 1.0 for r in REGIONS},
@@ -235,21 +259,24 @@ def network(inputs, years=None, texas=None):
                   no_transship=True)              # rules of origin: no relaying China's goods via Mexico
     bkw = dict(pools=pools, tariffs={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs["tariffs"].items()},
                freight={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs.get("freight", {}).items()})
+    if curve_terms:
+        bkw["cost_curve"] = curve_terms
     if texas:
         bkw["demand_parts"] = {(('transformer', c), 'US', y): {'TX': {"share": s}, 'rest_US': {"share": 1.0 - s}}
                                for (c, y), s in texas.items() if y in Y}
     return net, params, bkw
 
 
-def solve(inputs=None, years=None, texas=None, env=None, **changes):
+def solve(inputs=None, years=None, texas=None, env=None, curves=False, **changes):
     """Solve the network as an LP (capacity as given in every year: nothing is built), returning dict(status, obj,
     output {(stage, good, region, year): units}, flows {(stage, good, from, to, year): units}, price {(good, region,
     year): the balance's dual}, unmet {(good name, region, year): units}, parts (demand_parts' served, by part),
     demand (the inputs')).
+    curves: network()'s (the supply curves; off by default).
     changes: build() options over network()'s (tariffs=, extra_demand=, ...)."""
     import gurobipy as gp
     inputs = inputs or load()
-    net, params, bkw = network(inputs, years=years, texas=texas)
+    net, params, bkw = network(inputs, years=years, texas=texas, curves=curves)
     bkw.update(changes)
     m = gp.Model('grid', env=env) if env is not None else gp.Model('grid')
     m.Params.OutputFlag = 0

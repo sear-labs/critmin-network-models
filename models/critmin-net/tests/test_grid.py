@@ -65,6 +65,26 @@ def test_network_hangs_together():
     assert bkw["freight"] and all(k[3] == 'US' for k in bkw["freight"])
 
 
+def test_supply_curves_are_steps_of_capacity_off_by_default():
+    """Each region's assembly as steps: the steps before the emergency step cover its capacity, costs rise step by
+    step, and the emergency step is the same share above capacity everywhere. Off by default, so the baseline holds."""
+    I = G.load()
+    assert set(I["curve"]) == {(c, r, y) for c in G.CLASSES for r in G.REGIONS for y in G.YEARS}
+    em = {y: I["curve"]["substation", "US", y][-1][0] for y in G.YEARS}
+    for (c, r, y), steps in I["curve"].items():
+        assert abs(sum(sh for sh, _ in steps[:-1]) - 1) < 1e-3 and abs(steps[-1][0] - em[y]) < 1e-9
+        assert all(b[1] >= a[1] for a, b in zip(steps, steps[1:]))
+    assert len(I["curve"]["distribution", "ROW", 2023]) == 6 and len(I["curve"]["distribution", "CHN", 2023]) == 3
+    assert all(0.05 < e < 0.3 for e in em.values())
+    _, _, flat = G.network(I)
+    assert "cost_curve" not in flat
+    net, params, bkw = G.network(I, curves=True)
+    n = ('transformer', 'stacked', 'copper', 'substation', 'ROW')
+    assert params["init_cap"][n][2023] == pytest.approx(I["capacity"]["substation", "ROW", 2023] * (1 + em[2023]), rel=1e-3)
+    assert len(bkw["cost_curve"]) == len(G.CLASSES) * len(G.REGIONS) * len(G.YEARS)
+    assert all(t[2][0][1] == 0 for t in bkw["cost_curve"])
+
+
 @pytest.mark.solver
 def test_backcast_solves_and_keeps_rules_of_origin():
     pytest.importorskip("gurobipy")

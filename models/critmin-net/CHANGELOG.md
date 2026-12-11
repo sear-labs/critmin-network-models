@@ -59,6 +59,15 @@ version and says why here.
   generation where no fleet is published; step-ups from generation added), in place of the IEA total less US and
   Chinese output. China's demand is no longer its output. `anchors.csv` 837 rows (126 stand-ins). Still
   uncalibrated: the misses now trace to one cost per region (`docs/grid-scope.md`, third run).
+- **Supply curves for the transformer backcast** (`grid.network(curves=True)`, `grid.solve(curves=True)`,
+  `scripts/grid_backcast.py --curves`; off by default, so the default run is unchanged at 65,769 million USD). Each
+  region's assembly is a stepped curve through the engine's `cost_curve`. There is a step per maker whose revenue per
+  kVA is in the rows: India's listed makers and Turkey's Astor for the rest of the world, China XD and TBEA for China.
+  Each step is sized by the maker's MVA and costed as the region's cost is. Then comes an emergency step above
+  capacity, the US Census's emergency capacity over full capacity (11-19%), at the overtime premium. The new
+  anchors rows are in group `curve` (300 rows). Result: imports into the US split among Mexico, China and the rest of
+  the world, but US and allied plants still make almost nothing. Every foreign step is below their one cost, so the
+  gap is not one curves close (`docs/grid-scope.md`, supply curves).
 
 ## 0.18.0 (2026-12-05)
 

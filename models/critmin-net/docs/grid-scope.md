@@ -209,6 +209,54 @@ What the run says:
 
 Next: supply curves by region from the plant and maker rows (cost rising with utilisation), then the check again.
 
+### Supply curves (2026-12-11)
+
+`grid.solve(curves=True)` makes each region's assembly a stepped supply curve. The steps are:
+
+- **One step per maker** whose revenue per kVA is in the rows, cheapest first. Each is sized by the maker's MVA and
+  costed as the region's cost is.
+  - The rest of the world has five: TARIL, Indo Tech, Atlanta, Astor and Voltamp. Distribution in 2023 runs from
+    8,400 to 20,700 USD/MVA.
+  - China has two: China XD and TBEA, from 4,300 to 7,500.
+  - The US, Mexico and the allies have one step each, because the rows give one cost source.
+- **An emergency step** above capacity:
+  - its size is the US Census's emergency capacity over full capacity (QPC, NAICS 335): 19% in 2023 and 11% in 2024,
+    applied to every region as a stand-in;
+  - its cost is the dearest step plus half of labour's cost (labour is 36% of manufacturing cost, T214).
+
+These are cross-sectional facts from makers' accounts; no 2023-24 share or trade enters.
+
+The checks, with curves against one cost per region:
+
+| Check | Year | Observed | One cost | Curves |
+|---|---|---|---|---|
+| HS 850421 (distribution) imports, share from MEX | 2024 | 0.31 | 0 | 0.21 |
+| HS 850421, share from ROW | 2024 | 0.10 | 1.00 | 0.79 |
+| HS 850422 (pad-mount) imports, share from CHN | 2023 | 0.05 | 0 | 0.35 |
+| HS 850423 (substation and GSU) imports, share from MEX | 2024 | 0.24 | 0.28 | 0.23 |
+| Any HS heading, share from ALLY | 2023-24 | 0.21-0.47 | 0 | 0 |
+| US import share, substation and GSU | 2024 | 0.80 | 0.77 | 1.00 |
+| US import share, distribution | 2024 | 0.275 | 1.00 | 1.00 |
+
+**Findings:**
+
+- Curves do what curves can: the cheapest maker fills first, then the next, so imports split among Mexico, China
+  and the rest of the world rather than going to one region whole.
+- They don't close the gap that matters. US and allied plants make almost nothing in either run, because every
+  foreign step, with freight and tariffs, is below the US's and the allies' one cost. The US's substation cost is
+  6,700 USD/MVA, against 5,400 for the dearest rest-of-world step. The emergency step adds room abroad, so the US
+  loses even the substation units it made with one cost.
+- Observed, the allies supply 21-47% of US imports at a cost equal to the US's, and US plants make about 70% of US
+  distribution units. Buyers choose by something other than cost. Two candidates:
+  - **Standards and qualification:** the DOE's efficiency rules and US (ANSI/IEEE) designs against IEC, and
+    utilities' approved-supplier lists (T512-T515).
+  - **Lead times**, as a queue with a cost of waiting.
+- Two costs are suspect:
+  - the allies' cost, which applies Japan's large-unit value to every class;
+  - the rest of the world's maker steps, which carry each maker's size mix: smaller units cost more per kVA.
+
+**Next:** decide the qualification rule (which capacity can serve the US, from what source), then rerun with curves on.
+
 ## Decisions
 
 - Grid equipment as separate chains on one engine, coupled by fixed demand and iterated; transformers first;

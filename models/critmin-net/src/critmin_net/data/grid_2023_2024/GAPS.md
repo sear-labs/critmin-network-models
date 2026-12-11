@@ -152,7 +152,7 @@ transformer fleets with generation capacity (`installed_fleet_major.csv`, `insta
 
 `critmin_net.grid` and `data/grid_backcast/anchors.csv` fill the gaps above; each stand-in row carries its rule. The
 first run had 206 stand-ins of 573 rows; after the second collection, 172 of 837 (the new rows are tariffs and
-freight); after the third, 126 of 837. Replaced by the second collection: China's GOES capacity (S7, S8), the allies' and the rest of the world's
+freight); after the third, 126 of 837; with the supply curves' steps (2026-12-11), 206 of 1,137, the 80 new ones being the emergency step outside the US (the US Census's emergency ratio applied to every region, and labour's cost scaled as the region's cost is). Replaced by the second collection: China's GOES capacity (S7, S8), the allies' and the rest of the world's
 GOES capacity (S52, S53, S78, S80, S85, S99), assembly cost outside the US (revenue per kVA from filings, on one
 price basis with the US; Mexico by its pay), tariffs into the other regions (MFN and anti-dumping, P rows), freight
 into the US by origin (U rows), US distribution capacity (ERMCO's additions, U31-U34), and part of Mexico's and the
