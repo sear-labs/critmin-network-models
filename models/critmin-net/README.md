@@ -44,7 +44,7 @@ One engine for supply-chain networks passed as data, solved as a mixed-integer o
 regions, trade arcs, capacity built after a lead time, costs, demand, policy and shocks
 ([`src/critmin_net/network.py`](src/critmin_net/network.py)). The battery network (`battery.py`) and its projection
 to 2040 (`horizon.py`) are built on it. A rare-earths and magnets network (`ree.py`, PRELIMINARY) runs on it too:
-**[docs/ree.md](docs/ree.md)** explains it and how to add a scenario. Energy equipment is planned on the same engine.
+**[docs/ree.md](docs/ree.md)** explains it and how to add a scenario. **[docs/status.md](docs/status.md)** says where every model stands and what is next. Energy equipment is planned on the same engine.
 
 - **Every number is sourced** (`src/critmin_net/data/`, one row per number with its source). Where a number is an
   assumption of ours, the code and the data say so.
