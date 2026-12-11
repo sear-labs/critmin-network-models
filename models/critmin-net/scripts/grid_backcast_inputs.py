@@ -29,7 +29,7 @@ rows = pd.concat([pd.read_csv(D + f, dtype=str).fillna("") for f in
                    "demand.csv", "costs_prices_policy.csv", "plants_mexico.csv", "plants_allies.csv",
                    "plants_row_china.csv", "policy_outside_us.csv", "goes_producers.csv",
                    "us_plants_freight.csv", "national_output.csv", "makers.csv", "plant_facts.csv",
-                   "installed_fleet_major.csv", "installed_fleet_other.csv"]]).set_index("id")
+                   "installed_fleet_major.csv", "installed_fleet_other.csv", "qualification.csv", "orders.csv"]]).set_index("id")
 
 
 def v(i):
@@ -568,6 +568,7 @@ dist_cap_us = v("T226") * (3000 / 70) / 1e6  # GVA, the 2019 floor
 ermco = {2023: v("U33") - v("U31"), 2024: v("U34") - v("U31")}  # units/yr ERMCO added over its stated rate
 dist_cap = {y: (v("T226") + ermco[y]) * (3000 / 70) / 1e6 for y in YRS}
 CAPNOTE = {}
+COMP = {}                                         # each year's capacity parts, for the qualified shares
 dist19 = dist24 / g_dist ** 5
 pad_cap_us = pad * dist_cap_us / dist19
 lpt_cap = v("T174") * lpt_kva / 1000
@@ -674,6 +675,7 @@ for y in YRS:
     for c in CLS:
         CAPNOTE["ROW", c, y] = ("derived", "T489;" + ("W498" if y == 2023 else "W499") + ";" + ("N803" if y == 2023 else "N828") + ";W342;W343;W355;W363;W365;" + ids_ro,
             f"India about 400 GVA (T489, SECONDARY, 300 makers organised and not, 2025) + Russia's output {rus:,.1f} GVA (Rosstat) and Brazil's liquid transformers USD {v('N803' if y == 2023 else 'N828')/1e9:.2f}bn (IBGE) at the model's value per MVA ({vb:,.0f} USD/MVA) = {bra:,.1f} GVA, both over utilisation {u_ro:.3f} (median of India's makers and Tirathai, FY2023-24 and FY2024-25) + Turkey's plants {tur:,.0f} GVA (Astor 32 power and 30 distribution, Europower 32, GE Gebze 40 in 2017, BEST 50 in 2017: W342, W343, W355, W363, W365; years 2017-2026) + the rest of non-India demand made locally {rest:,.1f} GVA / utilisation = {rowcap:,.0f} GVA, split by ROW demand. Not measured: the Middle East, South-East Asia, Africa, the rest of Latin America, Vietnam, Iran, Ukraine (their demand is the 'rest').")
+    COMP[y] = dict(jv=jv, u_al=u_al, al_d=al_d, al_p=al_p, al_l=al_l, bra=bra, u_ro=u_ro, rowcap=rowcap)
     notes = dict(
         distribution=("T226;M1;M2", f"Floor: 2019 liquid DT sales 'more than a million' units (T226) x 42.86 kVA mean in-service size (3.0 TVA / 70 million units, midpoints of M2, M1) = {dist_cap_us*1000:,.0f} MVA. Held for 2023-24 (no MVA for later expansions). Likely 20-40% low: ERMCO alone made >494,000 units/yr in 2024 (T342)."),
         padmount=("T226;M1;M2;M38;M39;T262", f"Stand-in: padmount demand x (US distribution capacity / US 2019 distribution demand {dist19*1000:,.0f} MVA) = x {dist_cap_us/dist19:.3f}; no row gives plant pad-mount output (Prolec Shreveport >1,500 units/yr, T309, is one line)."),
@@ -765,6 +767,69 @@ for y in YRS:
             for k, (a, sh, meth, ids, note) in enumerate(rows_):
                 add("curve", f"curve_share|{c}|{k}", r, y, sh, "fraction of capacity", "input", meth, ids, note)
                 add("curve", f"curve_adder_{'usd_per_mvar' if c == 'reactor' else 'usd_per_mva'}|{c}|{k}", r, y, a, u, "input", meth, ids, note)
+
+# ---------------------------------------------------------------- qualification (input; grid.solve(qualify=True))
+# US buyers take US-standard units (IEEE C57 at 60 Hz under DOE's efficiency rule, where most of the world builds to
+# IEC at 50 Hz: Q29-Q34) from plants qualified to make them. The share of each region's assembly capacity at such
+# plants, from DOE's major makers and their plants, utilities' approved-supplier lists and the RUS lists: no trade.
+KRW = {2023: 1306.7637, 2024: 1363.4381}          # Fed G.5A annual means, as the rows use
+QLIST = "Q37;Q38;Q39;Q41;Q42;Q43;Q45;Q46;Q47;T512;T513;T514"
+QDIST = "Q12;Q17;Q22;Q24;Q25;Q26;Q27;Q35;Q50;Q51;Q55"
+for y in YRS:
+    c_ = COMP[y]
+    jvd = c_["jv"]["distribution"]
+    sanil = 334000e6 / KRW[2024] / jvd / c_["u_al"] / 1e3        # GVA of capacity: 2024 sales (Q141's note) for both years
+    jeryong = (262700e6 if y == 2024 else 183900e6) / KRW[y] / jvd / c_["u_al"] / 1e3
+    q_al_d = (sanil + jeryong) / (c_["al_d"] + c_["al_p"])
+    bra_cap = c_["bra"] / c_["u_ro"]
+    q_ro_l = bra_cap / c_["rowcap"]
+    for c in CLS:
+        large = c in ("substation", "gsu", "reactor")
+        Q = {"US": (1.0, "derived", "Q29;Q30;Q32;Q33;Q34",
+                    "US plants build to IEEE C57 at 60 Hz under DOE's efficiency rule (Q29, Q30, Q32); all of their capacity."),
+             "MEX": (1.0, "derived", (QLIST + ";Q149") if large else QDIST,
+                     ("Every Mexican plant on a US utility's list or named in the rows for large units serves US buyers: GE "
+                      "Prolec Monterrey and Apodaca, Siemens Energy Guanajuato (Q37-Q39, Q42, Q46, Q47); WEG's Voltran serves "
+                      "North America (Q149). All of Mexico's capacity: an upper bound.") if large else
+                     ("DOE's major makers' Mexican plants build to US standards (Prolec GE, Nuevo Leon, Q24; 8 of 11 low-voltage "
+                      "dry-type majors, Q25); Prolec GE makes 'the vast majority' of US distribution imports (Q17); Mexico's "
+                      "NMX-J-351 matches DOE's levels (Q35). All of Mexico's capacity: an upper bound.")),
+             "CHN": (0.0, "derived" if large else "stand-in", QLIST if large else QDIST,
+                     ("No Chinese factory on any US utility list read (95 factory locations, Q37-Q47, T512-T514). A Chinese "
+                      "maker reports about 250 medium-to-large units installed in North America over 2006-2020 (Q158), and "
+                      "Nantong Hyosung, a Korean-owned plant in China, exports 67.8% of its output to the Americas (Q136): 0 is "
+                      "a lower bound.") if large else
+                     ("No China-based plant among DOE's major makers' plants (JST, the one China-based major, serves the US from "
+                      "Florida and Nogales, Q22) nor on the RUS lists, 2023 or 2024 (Q55). Minor makers' certified Chinese plants "
+                      "are not counted: DOE's certification database was not read. A stand-in.")),
+             "ALLY": ((1.0, "stand-in", QLIST + ";Q98;Q122;Q124;Q132;Q138",
+                       "Every part of the allies' large capacity has a maker with a plant on a US list: Korea (HICO Changwon, HD "
+                       "Hyundai Ulsan, Q39, Q42, Q47, T512; LS Electric's 525 kV unit for North America, Q132; Iljin's US "
+                       "contract, Q138; Korean makers qualified with 10 of 17 US buyers, Q98), Taiwan (Fortune, Q45, Q47), "
+                       "Japan (Mitsubishi Ako, T512) and the EU (Siemens Energy Weiz, Linz, Nuremberg; Hitachi Ludvika, "
+                       "Cordoba; SMIT Nijmegen; SGB Regensburg; Koncar Zagreb: Q42, Q43, Q45, Q47, T512-T514). No list gives "
+                       "capacity, so all of it: an upper bound.") if large else
+                      (q_al_d, "derived", "Q141;Q142;Q143;" + QDIST,
+                       f"Korea's distribution makers selling to US buyers by their own reports: Sanil (sales KRW 334.0bn in 2024, "
+                       f"65.7% to the US, Q141; also 2023) and Jeryong (KRW {262.7 if y == 2024 else 183.9:.1f}bn, in the US market, "
+                       f"Q143), at Japan's distribution value per MVA ({jvd:,.0f} USD) over utilisation {c_['u_al']:.3f} = "
+                       f"{sanil + jeryong:,.1f} GVA, over the allies' distribution and pad-mount capacity "
+                       f"{c_['al_d'] + c_['al_p']:,.1f} GVA = {q_al_d:.3f}. No EU or Japanese distribution plant is among DOE's "
+                       f"majors' plants or on the RUS lists (Q24-Q27, Q50, Q51). Canada's plants (Hammond, Hitachi and ERMCO in "
+                       f"Quebec, Powersmiths, Cam Tran: Q24, Q26, Q52) are qualified but Canada's capacity is not in the allies' "
+                       f"(not measured): US-serving capacity is understated.")),
+             "ROW": ((q_ro_l, "derived", QLIST + ";Q48;" + ("N803" if y == 2023 else "N828"),
+                      f"Brazil's plants are the rest of the world's on US lists (TSEA Belo Horizonte, Siemens Energy Jundiai: "
+                      f"Q42, Q43, Q46-Q48); Brazil's capacity {bra_cap:,.1f} GVA (IBGE output over utilisation, as in the "
+                      f"capacity rows) over the rest of the world's {c_['rowcap']:,.0f} GVA = {q_ro_l:.3f}: an upper bound for "
+                      f"Brazil (WEG's Brazilian plants are not on the lists). No Indian or Turkish plant on the lists read; "
+                      f"Astor's backlog was 69-72% US by late 2026 (outside these years).") if large else
+                     (0.0, "stand-in", QDIST,
+                      "No plant in the rest of the world among DOE's major makers' plants; the RUS pad-mount list's Magnetron "
+                      "S.A.S. (Q51) may be Colombian, not confirmed. A stand-in."))}
+        for r in REG:
+            val_, meth, ids, note = Q[r]
+            add("qualify", f"qualified_share|{c}", r, y, float(val_), "fraction of capacity", "input", meth, ids, note)
 
 # ---------------------------------------------------------------- tariff (input)
 d24 = (366 - 270) / 366  # Sep 27 - Dec 31 2024

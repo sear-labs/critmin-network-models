@@ -313,6 +313,7 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
       (init_cap by year, so it can retire) plus what was built and is still within params["build_life"] ({stage:
       years}, 25 where not given); otherwise (the default) last year's capacity plus this year's arrivals.
     route_share's shares may also be {region: share or {year: share}} (a region left out is not bounded).
+    params["short_last"]: True allows unmet demand in the last year too (a run that builds nothing); default False.
     params["cap_max"]: {node: number or {year: number}}, a ceiling on a node's capacity (0.13.0). reserves' keys may be
       a tuple of nodes drawing on one deposit (a mine and its expansion), whose extraction is summed (0.13.0).
     Recipe and co-product coefficients may be numbers or {year: number} (intensities that change over time).
@@ -470,9 +471,11 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
 
     bal_all, short_cap_all = {}, {}                # every good's balance and shortage cap, for price()
     # unmet demand, where it is consumed: final demand at the network's short_stages, each at most that demand.
-    # Not in the last year: capacity for it serves one year, so the horizon's end would read as a shortage.
+    # Not in the last year: capacity for it serves one year, so the horizon's end would read as a shortage; unless
+    # params["short_last"] (a run that builds nothing, such as a backcast, where the last year is like the others).
     short_stage = {name: st for st in nt["short_stages"] if st in STG for name in OUTT[st]}
-    short = ({(to, r, y): m.addVar() for to in short_stage for r in R for y in Y if y < max(Y)}
+    short = ({(to, r, y): m.addVar() for to in short_stage for r in R for y in Y
+              if y < max(Y) or p.get("short_last", False)}
              if short_mult else {})
     eol_of = {}                                    # end-of-life good: the processes whose output retires into it
     for q, (eol, _) in LIFE.items():

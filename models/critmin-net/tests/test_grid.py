@@ -88,6 +88,52 @@ def test_supply_curves_are_steps_of_capacity_off_by_default():
     assert all(t[2][0][1] == 0 for t in bkw["cost_curve"])
 
 
+def test_qualification_splits_capacity_off_by_default():
+    """The qualified shares are fractions of capacity, the US and Mexico whole and China none; with qualify, US demand
+    is for US-standard goods only, and each class's routes in a region add up to its capacity, the qualified share in
+    one pool with the US-standard route. Off by default, so the baseline holds."""
+    I = G.load()
+    q = I["qualify"]
+    assert set(q) == {(c, r, y) for c in G.CLASSES for r in G.REGIONS for y in G.YEARS}
+    assert all(0.0 <= v <= 1.0 for v in q.values())
+    assert all(q[c, "US", y] == 1.0 and q[c, "MEX", y] == 1.0 and q[c, "CHN", y] == 0.0 for c in G.CLASSES for y in G.YEARS)
+    net0, params0, _ = G.network(I)
+    assert not any(g[1].endswith(G.US_STD) for g in net0["goods"]) and not params0["short_last"]
+    net, params, bkw = G.network(I, qualify=True)
+    assert params["short_last"]
+    for (g, r, y), v in net["demand"].items():
+        if r == "US":
+            assert v == 0.0 or g[1].endswith(G.US_STD)
+        elif g[1].endswith(G.US_STD):
+            assert v == 0.0
+    ic = params["init_cap"]
+    for c in G.CLASSES:
+        core, metal = ('wound', 'aluminium') if c in G.WOUND else ('stacked', 'copper')
+        for r in G.REGIONS:
+            y = 2024
+            base, qn, us = (('transformer', core, metal, c, r), ('transformer', core, metal, 'q', c, r),
+                            ('transformer', core, metal, c + G.US_STD, r))
+            assert ic[base][y] + ic[qn][y] == pytest.approx(I["capacity"][c, r, y])
+            assert ic[qn][y] == pytest.approx(q[c, r, y] * I["capacity"][c, r, y]) and ic[us][y] == 0.0
+            assert {qn: 1.0, us: 1.0} in bkw["pools"]
+    assert bkw["tariffs"][('transformer', 'substation' + G.US_STD, 'CHN', 'US')] == bkw["tariffs"][('transformer', 'substation', 'CHN', 'US')]
+
+
+@pytest.mark.solver
+def test_qualified_backcast_serves_us_buyers_from_qualified_plants_only():
+    pytest.importorskip("gurobipy")
+    o = G.solve(qualify=True)
+    assert o["status"] == 2
+    F = o["by_standard"]["flows"]
+    assert not any(g.endswith(G.US_STD) and x == 'CHN' for (s, g, x, b, y), v in F.items())
+    for y in G.YEARS:                            # folded results: US use is made at home, imported or unmet
+        for c in G.CLASSES:
+            got = (o["output"].get(('transformer', c, 'US', y), 0.0)
+                   + sum(v for (s, g, x, b, yy), v in o["flows"].items() if (s, g, b, yy) == ('transformer', c, 'US', y))
+                   + o["unmet"].get((c, 'US', y), 0.0))
+            assert got >= o["demand"][c, 'US', y] - 1e-6
+
+
 @pytest.mark.solver
 def test_backcast_solves_and_keeps_rules_of_origin():
     pytest.importorskip("gurobipy")

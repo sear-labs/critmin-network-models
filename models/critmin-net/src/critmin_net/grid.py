@@ -54,6 +54,12 @@ Texas is reported at the US price without a node of its own (docs/levels-scope.m
 
 Rules of origin (params' no_transship): a region exports only what it makes, so goods from China cannot be relayed
 through Mexico duty-free (USMCA's rules of origin); without it the first solve did exactly that.
+
+Qualification (network(qualify=True), off by default): US buyers take US-standard units (IEEE C57 at 60 Hz under
+DOE's efficiency rule), a good of their own for each class ('<class>_us'), which only the qualified share of a region's
+assembly capacity can make (the anchors' qualify rows: DOE's major makers and their plants, utilities' approved lists,
+the RUS lists). Each class's capacity in a region is split: the qualified share makes US-standard or IEC units in one
+pool, the rest IEC units only. Results are folded back into the class (solve()), with the split in "by_standard".
 """
 from pathlib import Path
 
@@ -65,6 +71,7 @@ REGIONS = ['US', 'MEX', 'ALLY', 'CHN', 'ROW']
 YEARS = [2023, 2024]
 STAGES = ['esteel', 'core', 'winding', 'transformer']
 CLASSES = ['distribution', 'padmount', 'substation', 'gsu', 'reactor']
+US_STD = '_us'                                   # suffix of the US-standard goods (qualify=True)
 WOUND = ('distribution', 'padmount')             # wound cores and aluminium conductor; the rest stacked and copper
 AL_CU_EQ = 2.0                                   # t of copper equivalent per t of aluminium conductor (anchors)
 ANCHORS = N.RAW / "grid_backcast" / "anchors.csv"
@@ -124,8 +131,9 @@ def load(path=None):
         e["share" if kind == "curve_share" else "cost"] = (float(r.value) if kind == "curve_share"
                                                            else (float(r.value) - recipe[c]["core"] * D111) / 1e3)
     curve = {key: [(b[k]["share"], b[k]["cost"]) for k in sorted(b)] for key, b in curve.items()}
+    qualify = {(r.key.split("|")[1], r.region, int(r.year)): float(r.value) for r in a[a.group == "qualify"].itertuples()}
     return dict(recipe=recipe, amorphous=am, capacity=cap, cost=cost, demand=demand, tariffs=tariffs(a),
-                freight=freight(a), curve=curve)
+                freight=freight(a), curve=curve, qualify=qualify)
 
 
 TARIFF_GOODS = {"goes": [('esteel', 'goes')], "cores": [('core', 'stacked'), ('core', 'wound')],
@@ -164,11 +172,18 @@ def freight(a):
     return _by_arc(a, "freight")
 
 
-def sets(inputs):
-    """The transformer chain's sets: processes and recipes from inputs["recipe"] and inputs["amorphous"]."""
+def cls(g):
+    """The class of a transformer good or process's last element (a US-standard good's class without its suffix)."""
+    return g[:-len(US_STD)] if g.endswith(US_STD) else g
+
+
+def sets(inputs, qualify=False):
+    """The transformer chain's sets: processes and recipes from inputs["recipe"] and inputs["amorphous"].
+    qualify: a US-standard good per class, made by a route of its own, and IEC units by a second route in qualified
+    plants (('transformer', core, metal, 'q', class)), so the two can share the qualified capacity (network())."""
     R = inputs["recipe"]
     out_t = {'esteel': ['goes', 'amorphous'], 'core': ['stacked', 'wound'], 'winding': ['copper', 'aluminium'],
-             'transformer': list(CLASSES)}
+             'transformer': list(CLASSES) + ([c + US_STD for c in CLASSES] if qualify else [])}
     procs, recipe = [], {}
 
     def add(p, r):
@@ -182,10 +197,13 @@ def sets(inputs):
     add(('winding', 'aluminium'), {})
     for c in CLASSES:
         core, metal = ('wound', 'aluminium') if c in WOUND else ('stacked', 'copper')
-        add(('transformer', core, metal, c), {('core', core): 1.0 / R[c]["core"],
-                                              ('winding', metal): 1.0 / R[c]["conductor"]})
+        rc = {('core', core): 1.0 / R[c]["core"], ('winding', metal): 1.0 / R[c]["conductor"]}
+        add(('transformer', core, metal, c), rc)
+        if qualify:
+            add(('transformer', core, metal, 'q', c), dict(rc))
+            add(('transformer', core, metal, c + US_STD), dict(rc))
     goods = [(s, g) for s in STAGES for g in out_t[s]]
-    units = {g: ('GVAr' if g == ('transformer', 'reactor') else 'GVA' if g[0] == 'transformer' else 'kt')
+    units = {g: ('GVAr' if g[0] == 'transformer' and cls(g[1]) == 'reactor' else 'GVA' if g[0] == 'transformer' else 'kt')
              for g in goods}
     return dict(minerals=[], stages=list(STAGES), goods=goods, mineral_of={g: None for g in goods}, processes=procs,
                 recipe=recipe, out_t=out_t, units=units, max_cap={s: 1e12 for s in STAGES},
@@ -196,7 +214,7 @@ def sets(inputs):
 def cap_key(p):
     """The capacity key of process p in inputs["capacity"]."""
     s = p[0]
-    return p[-1] if s in ('esteel', 'transformer') else s     # core and winding: one pool per region
+    return cls(p[-1]) if s in ('esteel', 'transformer') else s     # core and winding: one pool per region
 
 
 def cost_key(p):
@@ -208,10 +226,10 @@ def cost_key(p):
         return 'core'
     if s == 'winding':
         return f"winding_{p[1]}"
-    return f"assembly_{p[-1]}"
+    return f"assembly_{cls(p[-1])}"
 
 
-def network(inputs, years=None, texas=None, curves=False):
+def network(inputs, years=None, texas=None, curves=False, qualify=False):
     """(net, params, build options) for network.build(), from inputs (load()'s).
 
     texas: {(class, year): Texas's share of US demand} (or None): US demand split into parts 'TX' and 'rest_US'
@@ -219,9 +237,19 @@ def network(inputs, years=None, texas=None, curves=False):
     curves: each region's transformer assembly as a stepped supply curve (inputs["curve"], from the anchors' curve
       rows): a step per maker whose revenue per kVA is in the rows, cheapest first, then an emergency step above
       capacity at the overtime premium. The node's own cost becomes the cheapest step's, its capacity the steps'
-      sum, and network.build()'s cost_curve adds each step's cost over it. Off by default (one cost per region)."""
+      sum, and network.build()'s cost_curve adds each step's cost over it. Off by default (one cost per region).
+    qualify: US demand is for US-standard units, made only in the qualified share of each region's capacity
+      (inputs["qualify"]); the qualified share makes them or IEC units in one pool, the rest IEC units only. With
+      curves, a class's routes in a region share its steps. Off by default (any plant serves any buyer)."""
     Y = list(years or YEARS)
-    net = sets(inputs)
+    net = sets(inputs, qualify)
+    qs = inputs.get("qualify", {})
+
+    def share(p, r, y):                          # the part of a class's capacity on route p
+        if not qualify or p[0] != 'transformer':
+            return 1.0
+        q = qs[cls(p[-1]), r, y]
+        return 0.0 if p[-1].endswith(US_STD) else q if p[-2] == 'q' else 1.0 - q
     cap, cost = inputs["capacity"], inputs["cost"]
     init_cap, pools = {}, []
     for r in REGIONS:
@@ -232,7 +260,11 @@ def network(inputs, years=None, texas=None, curves=False):
                 init_cap[n] = {y: (cap[s, r, y] if i == 0 else 0.0) for y in Y}
         for p in net["processes"]:
             if p[0] in ('esteel', 'transformer'):
-                init_cap[p + (r,)] = {y: cap[cap_key(p), r, y] for y in Y}
+                init_cap[p + (r,)] = {y: cap[cap_key(p), r, y] * share(p, r, y) for y in Y}
+        if qualify:                              # the qualified share: US-standard and IEC units in one pool
+            for p in net["processes"]:
+                if p[0] == 'transformer' and p[-2] == 'q':
+                    pools.append({p + (r,): 1.0, p[:-2] + (p[-1] + US_STD, r): 1.0})
     costs = {}
     for s in STAGES:
         pc = {p[1:] + (r, y): float(cost[cost_key(p), r, y]) for p in net["processes"] if p[0] == s
@@ -240,43 +272,57 @@ def network(inputs, years=None, texas=None, curves=False):
         costs[s] = (pc, {k: 0.0 for k in pc}, {k: 0.0 for k in pc})
     curve_terms = []
     if curves:
-        for p in net["processes"]:
-            if p[0] != 'transformer':
-                continue
-            c = p[-1]
+        for c in CLASSES:
+            ps = [p for p in net["processes"] if p[0] == 'transformer' and cls(p[-1]) == c]
             for r in REGIONS:
                 for y in Y:
                     steps = inputs["curve"][c, r, y]
                     base = cap[c, r, y]
-                    init_cap[p + (r,)][y] = base * sum(sh for sh, _ in steps)
-                    costs['transformer'][0][p[1:] + (r, y)] = steps[0][1]
-                    curve_terms.append(([p + (r,)], y, [(base * sh, cst - steps[0][1]) for sh, cst in steps]))
-    net.update(years=Y, cost=costs, lumpy=False,
-               demand={(('transformer', c), r, y): v for (c, r, y), v in inputs["demand"].items() if y in Y})
+                    for p in ps:
+                        init_cap[p + (r,)][y] = base * share(p, r, y) * sum(sh for sh, _ in steps)
+                        costs['transformer'][0][p[1:] + (r, y)] = steps[0][1]
+                    curve_terms.append(([p + (r,) for p in ps], y, [(base * sh, cst - steps[0][1]) for sh, cst in steps]))
+    dem = {(('transformer', c), r, y): v for (c, r, y), v in inputs["demand"].items() if y in Y}
+    if qualify:                                  # US buyers take US-standard units only
+        for (c, r, y), v in inputs["demand"].items():
+            if y in Y:
+                dem[('transformer', c + US_STD), r, y] = v if r == 'US' else 0.0
+                if r == 'US':
+                    dem[('transformer', c), r, y] = 0.0
+    net.update(years=Y, cost=costs, lumpy=False, demand=dem)
     params = dict(regions=list(REGIONS), alpha={r: 1.0 for r in REGIONS}, import_coef={r: 1.0 for r in REGIONS},
                   region_share={r: 0.0 for r in REGIONS}, init_cap=init_cap, observed_to=max(Y),
                   ship_value_share=N.SHIP_VALUE_SHARE, shortage_mult=N.SHORTAGE_MULT, build_every=1,
-                  no_transship=True)              # rules of origin: no relaying China's goods via Mexico
+                  no_transship=True,              # rules of origin: no relaying China's goods via Mexico
+                  short_last=qualify)             # unmet demand in 2024 too (nothing is built); with qualify only, so
+                                                  # the default backcast is as it was
     bkw = dict(pools=pools, tariffs={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs["tariffs"].items()},
                freight={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs.get("freight", {}).items()})
+    if qualify:                                  # US-standard units pay their class's tariffs and freight
+        for k in ("tariffs", "freight"):
+            bkw[k].update({(s, g + US_STD, *rest): dict(t) for (s, g, *rest), t in list(bkw[k].items())
+                           if s == 'transformer' and g in CLASSES})
     if curve_terms:
         bkw["cost_curve"] = curve_terms
     if texas:
-        bkw["demand_parts"] = {(('transformer', c), 'US', y): {'TX': {"share": s}, 'rest_US': {"share": 1.0 - s}}
+        bkw["demand_parts"] = {(('transformer', c + (US_STD if qualify else '')), 'US', y):
+                               {'TX': {"share": s}, 'rest_US': {"share": 1.0 - s}}
                                for (c, y), s in texas.items() if y in Y}
     return net, params, bkw
 
 
-def solve(inputs=None, years=None, texas=None, env=None, curves=False, **changes):
+def solve(inputs=None, years=None, texas=None, env=None, curves=False, qualify=False, **changes):
     """Solve the network as an LP (capacity as given in every year: nothing is built), returning dict(status, obj,
     output {(stage, good, region, year): units}, flows {(stage, good, from, to, year): units}, price {(good, region,
     year): the balance's dual}, unmet {(good name, region, year): units}, parts (demand_parts' served, by part),
     demand (the inputs')).
-    curves: network()'s (the supply curves; off by default).
+    curves, qualify: network()'s (supply curves, US-standard units; off by default). With qualify, output, flows and
+      unmet are summed over each class's goods and the US price of a class is its US-standard good's; the unsummed
+      output and flows are in "by_standard".
     changes: build() options over network()'s (tariffs=, extra_demand=, ...)."""
     import gurobipy as gp
     inputs = inputs or load()
-    net, params, bkw = network(inputs, years=years, texas=texas, curves=curves)
+    net, params, bkw = network(inputs, years=years, texas=texas, curves=curves, qualify=qualify)
     bkw.update(changes)
     m = gp.Model('grid', env=env) if env is not None else gp.Model('grid')
     m.Params.OutputFlag = 0
@@ -298,7 +344,23 @@ def solve(inputs=None, years=None, texas=None, env=None, curves=False, **changes
     out["price"] = {k: c.Pi for k, c in h["bal_all"].items()}
     out["unmet"] = {k: v.X for k, v in h["short"].items() if v.X > 1e-9}
     out["demand"] = dict(inputs["demand"])
+    if qualify:
+        out["by_standard"] = dict(output=dict(out["output"]), flows=dict(out["flows"]))
+        for part in ("output", "flows", "unmet"):
+            folded = {}
+            for k, v in out[part].items():
+                k2 = _fold(k)
+                folded[k2] = folded.get(k2, 0.0) + v
+            out[part] = folded
+        for ((s, g), r, y), pi in list(out["price"].items()):
+            if s == 'transformer' and g.endswith(US_STD) and r == 'US':
+                out["price"][(s, cls(g)), r, y] = pi
     return out
+
+
+def _fold(k):
+    """A result key with any US-standard good named by its class."""
+    return tuple(_fold(e) if isinstance(e, tuple) else cls(e) if isinstance(e, str) else e for e in k)
 
 
 HS_CLASSES = {"850421": ('distribution',), "850422": ('padmount',), "850423": ('substation', 'gsu')}

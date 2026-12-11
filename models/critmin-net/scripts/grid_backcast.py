@@ -2,7 +2,9 @@
 check.csv (the model against the anchors' held-out checks: GOES output and trade, US transformer imports by HS
 heading and origin, import shares, unmet demand against observed lead times), output.csv and flows.csv. Prints the
 checks. Run with PYTHONHASHSEED=0 when tables must repeat (ties between equally cheap plans). With --curves, the
-assembly stages are stepped supply curves (grid.network(curves=True)), written to results/grid_backcast_curves/.
+assembly stages are stepped supply curves (grid.network(curves=True)), written to results/grid_backcast_curves/; with
+--qualify, US buyers take US-standard units from qualified plants only (grid.network(qualify=True)), to
+results/grid_backcast_qualify/ (or _curves_qualify with both).
 
 critmin-net is built on Erick C. Jones Jr.'s formulation, from an early six-stage lithium prototype by Sara Alavi.
 """
@@ -19,9 +21,10 @@ OUT = Path(__file__).resolve().parents[1] / "results" / "grid_backcast"
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     curves = "--curves" in sys.argv[1:]
-    out = OUT.with_name(OUT.name + "_curves") if curves else OUT
+    qualify = "--qualify" in sys.argv[1:]
+    out = OUT.with_name(OUT.name + ("_curves" if curves else "") + ("_qualify" if qualify else ""))
     out.mkdir(parents=True, exist_ok=True)
-    o = G.solve(curves=curves)
+    o = G.solve(curves=curves, qualify=qualify)
     if o["status"] != 2:
         raise SystemExit(f"grid backcast: solve status {o['status']}")
     chk = G.check(o)

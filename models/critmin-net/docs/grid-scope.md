@@ -287,6 +287,64 @@ Until now every class took the large band's ratio, 1.00 of the US.
 **Caveats:** this rests on Japan alone. Japan's distribution units are smaller than US ones, so they carry more cost
 per kVA, and the yen was weak in 2023-24.
 
+### Qualification: who may sell to US buyers (2026-12-11)
+
+Until now any plant could serve any buyer, and world capacity exceeds demand, so no queue could form and US plants
+lost on cost. US buyers in fact take units built to US standards (IEEE C57 at 60 Hz under DOE's efficiency rule;
+most of the world builds to IEC at 50 Hz), and utilities buy large units from approved factories only.
+
+With `grid.network(qualify=True)` (off by default):
+- each class has a US-standard good (`<class>_us`), and all US demand is for it;
+- in each region, the qualified share of a class's capacity makes US-standard or IEC units in one pool, and the rest
+  makes IEC units only;
+- US-standard units pay their class's tariffs and freight;
+- unmet demand is allowed in 2024 too (`params["short_last"]`, a new engine option, off by default), since nothing is
+  built in a backcast.
+
+The qualified shares (the anchors' `qualify` rows) come from DOE's major makers and their plants, utilities'
+approved-supplier lists and the cooperatives' (RUS) lists in `qualification.csv` (ids Q). No trade is used.
+
+| Qualified share | Distribution, pad-mount | Substation, step-up, reactor |
+|---|---|---|
+| US | 1 | 1 |
+| Mexico | 1 (DOE's majors' Mexican plants) | 1 (Prolec GE, Siemens Energy on the lists) |
+| Allies | 0.08 (Korea's Sanil and Jeryong) | 1 (stand-in: an upper bound) |
+| China | 0 (stand-in) | 0 (no factory on any list) |
+| Rest of the world | 0 (stand-in) | 0.08-0.10 (Brazil's capacity) |
+
+**Results**, each against the default run:
+
+| Check | Default | Qualified | Qualified, with curves | Observed |
+|---|---|---|---|---|
+| US import share, distribution, 2024 | 1.00 | 0.32 | 0.35 | 0.275 |
+| US distribution imports (HS 850421), 2023, $M | 1,895 | 1,092 | 1,304 | 1,080 |
+| Allied share of those imports, 2024 | 1.00 | 0.40 | 0.40 | 0.47 |
+| Allied share of pad-mount imports (850422), 2024 | 0.69 | 0.30 | 0.30 | 0.29 |
+| Mexico's share of large-unit imports (850423), 2024 | 0.21 | 0.22 | 0.24 | 0.24 |
+| Allied share of large-unit imports, 2024 | 0.26 | 0.66 | 0.62 | 0.33 |
+| US import share, substation and step-up, 2024 | 1.00 | 0.97 | 0.97 | 0.80 |
+| US demand unmet, 2024, GVA | 0 | 9.4 | 2.2 | not measured |
+
+- US plants make about two-thirds of US distribution units, as observed, where before they made none.
+- US pad-mount plants run full. About 9 GVA of US pad-mount demand goes unmet each year, 12% of it, which is in the
+  range of the shortages reported for distribution units (6-10%, Wood Mackenzie). With supply curves the emergency
+  step covers most of it.
+- US plants make step-up units (16.6 GVA, all of their capacity) but no substation units: the allies are cheaper, and
+  every allied plant counts as qualified. Their share of large-unit imports is twice the observed.
+
+**Caveats:**
+- China's and the rest of the world's distribution shares are 0 for want of DOE's certification database, which
+  refused automated access; observed, they supply 13-14% of US distribution imports.
+- Canada's plants are qualified, but Canada's capacity is not in the allies' (not measured), so US-serving
+  distribution capacity is understated.
+- The allies' large-unit share of 1 is an upper bound: the lists give factories, not capacity.
+- Qualification applies to US buyers only. Other regions' buyers also favour their own makers (Korea's KEPCO, the
+  EU), which would leave less allied capacity for the US.
+- The lists for FirstEnergy and Dominion are 2026 revisions; no 2023-24 copies were found.
+
+The orders collection (`orders.csv`, ids B: makers' order books and US buyers' queues, 2020-2025) is frozen for the
+order queue, which is next; nothing reads it yet.
+
 ## Decisions
 
 - Grid equipment as separate chains on one engine, coupled by fixed demand and iterated; transformers first;

@@ -73,6 +73,14 @@ version and says why here.
   distribution falls from 26,023 to 10,832 USD/MVA (2023) and substation from 6,735 to 5,067. The allies now make
   200-300 GVA a year in the backcast and supply 26% of US large-unit imports in 2024 (32.5% observed). Default
   objective 64,497 million USD (was 65,769) (`docs/grid-scope.md`, the allies' cost by class).
+- **Qualification for the transformer backcast** (`grid.network(qualify=True)`, `grid.solve(qualify=True)`,
+  `scripts/grid_backcast.py --qualify`; off by default): US buyers take a US-standard good per class, made only in the
+  qualified share of each region's capacity (the anchors' new `qualify` rows, from DOE's makers and plants and
+  utilities' and the RUS approved lists). US plants now make about two-thirds of US distribution units (observed about
+  70%), and about 9 GVA of US pad-mount demand goes unmet each year. New engine option `params["short_last"]` (unmet
+  demand in the last year too; off by default). Two frozen collections: `qualification.csv` (159 rows, ids Q) and
+  `orders.csv` (401 rows, ids B, for the order queue; not read yet), with `verification_5.csv` (143 rows checked, 134
+  confirmed, 8 corrected, 1 not reached). The default backcast is unchanged (`docs/grid-scope.md`, qualification).
 
 ## 0.18.0 (2026-12-05)
 
