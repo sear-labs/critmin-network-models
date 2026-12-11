@@ -3,7 +3,111 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
-## Unreleased
+## Unreleased (0.19.0)
+
+The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
+yards' holding share itself, and the cobalt option is off.
+
+- **The stockpile's holding cost has a basis** (`STOCKPILE["hold_share"]`, was a 10% placeholder). By default it is
+  the capital tied up in the stock: `STOCK_CAPITAL_RATE`, 8% real (the horizon's discount and annuity rate), in an
+  undiscounted run, and nothing in a discounted one, where a good made a year early already costs (1 + rate) times
+  as much. Physical storage stays `hold_unit`; the README cites the LME's US warehouse rent caps for 2026/27 (notice
+  25/187: 60 US cents per tonne a day for cobalt, 59 for nickel, about 0.22 USD per kg a year) for refined metal.
+  The toy test's holding cost is now 8% of the good's value; a new test checks that a discounted stock bridges the
+  cut at no holding share.
+- **The DRC's cobalt from its copper** (`horizon.KNOBS["co_from_cu"]`, off): its cobalt mining, mines and expansions
+  together, at most its 2024 output (USGS, 220 kt) times an index of its copper output (`True`: held at 2024).
+  Finding: it does not bind with copper held, with or without the export quota: the horizon asks the DRC for at most
+  183 kt (2030) without the quota and 96.6 kt with it. A solver test checks both the unchanged plan and a binding
+  case (copper at 60% from 2026). No DRC copper path is frozen; the index is the user's.
+
+- **Texas retirement forecast (tool #6, v0.1), `critmin_net.retire`.** When ERCOT's generators and storage reach
+  physical end of life, by year (2026-2050), county, weather zone and technology, in early, central and late cases;
+  `scripts/texas_retire.py` writes `results/texas_retire/` (MW and MWh retired and in service, a check table, the CEM's
+  long format by zone, `run.json`). Each unit retires by a Weibull lifetime from its online year, conditional on being
+  in service at the end of 2025; EIA-860's planned retirement years are honoured. A CEM export's buildout is layered
+  on by vintage and zone (`--buildout`). Inputs, frozen in `data/texas_fleet/`: the EIA-860 2025 ERCOT fleet (2,185
+  generators) and `lifetimes.csv`, every row sourced and checked (IRENA/IEA-PVPS 2016 for PV, NREL ATB 2025, Rand et al.
+  2026 for observed wind decommissioning, NREL and PNNL for storage, EIA for coal); gas, nuclear, hydro and the small
+  classes are proxies or placeholders and say so. Not modelled: wind's partial repowering, and economic retirement of
+  thermal plants (the CEM's). No existing model or baseline changes.
+- **Transformers (estimated), `retire.transformers()`.** Stock turnover for three classes: distribution transformers
+  (ERCOT's 12.84 M customers, EIA-861 2025, shared to counties by population and grown with the Texas Demographic
+  Center's projection, over 2.34 customers per transformer), step-up and main power transformers at the fleet's
+  plants, and pad-mounts at wind, solar and storage sites. Each fails by its own Weibull and is replaced; plant
+  transformers go when the plant retires. Parameters in `data/texas_fleet/transformers.csv` and lifetimes in
+  `lifetimes.csv`, each with its source or marked ours, derived or proxy (NREL 2024 and 2026 transformer demand
+  studies, DOE's 2024 efficiency rule, DOE's 2014 and 2024 large power transformer reports, CIGRE data, SMA
+  datasheets). Checks, not targets: the installed base comes out younger than NREL's estimate (5-16% of distribution
+  units over 33 years against about 55%), and replacements run faster than NREL's 2.5-3%/yr of stock including
+  growth, both saying distribution transformers outlive DOE's 32-year mean.
+- **Retirement records in place of proxies.** Thermal, hydro and biomass lifetimes are now the capacity-weighted ages
+  at which US generators actually retired, 2002-2025 (EIA-860 2025, frozen as `eia860_2025_retired_us.csv`;
+  `retire.observed_ages()`): early, central and late at the 25th percentile, mean and 75th percentile, with the
+  Weibull shape of the same coefficient of variation. Combined cycle, which has rarely retired, takes its own
+  censored mean as early and the combustion-turbine and steam-turbine means as central and late. The four nuclear
+  units retire at their NRC licence dates (`nuclear_licences.csv`; units 2 derived, to verify), and in the late case
+  after a subsequent 20-year renewal. Two EIA-860 county names are corrected at load (`COUNTY_FIX`), leaving no
+  unassigned zone.
+- **The CEM's side.** `read_buildout` spreads a pathway step's build (yearly to 2032, then five-yearly) over the years
+  since the previous step, and reads the CEM's `h2` as `h2_storage` (its statewide hydrogen Store, MWh, the CEM's
+  15-year life). `read_cem_retirements` and `apply_cem_retirements` (`--cem-retired`) hand thermal retirement to the
+  CEM's per-unit retirements (export_supply_chain.py's `<out>_retired_units.csv`, by EIA-860 plant and generator,
+  partial retirements allowed); nuclear keeps its licence date unless retired sooner. `forecast(by_vintage=True)` adds
+  the online year to the keys.
+- **Transformer gaps closed (estimated).** Transmission substation transformers are a fourth class (`tx_substation`):
+  HIFLD's 3,317 in-service Texas substations at 69 kV and up x ERCOT's 90% share of Texas load x 2.1 transformers per
+  substation (AEP Texas's FERC Form 1, 2023), about 6,270 at 51 MVA, held constant, with the large-power-transformer
+  lifetimes. Reciprocating engines and small oil units share one step-up per 120 MVA block (SPP facilities studies)
+  rather than one each. The distribution transformers' Weibull shape is 3.08, fitted to DOE's own lifetime table (89 FR
+  29947, Table IV.20). Check, not a target: the modelled substation base averages 20-24 years against DOE's 38-40 for
+  US large power transformers, which, like the distribution checks, says transformers last longer than the central
+  case.
+- **Wind partial repowering, `retire.repowering()`.** New blades, hubs and nacelles on old towers, at ages 8-18 (LBNL
+  wind market reports), as a flow of its own and not a retirement: the plant's end of life is unchanged (Rand et al.
+  2026: the effect on lifespan is not yet known). Rates from USGS's turbine database for Texas: about 8% a year of the
+  eligible, not yet repowered capacity in 2017-2020 (early case, to 2028, tapering in 2029) and about 2.5% in 2021-2025
+  (central, to 2028); none in the late case. The credit window closes with P.L. 119-21 and IRS Notice 2025-42
+  (construction by 4 July 2026, service within four years). About 39% of the 2005-2014 vintages and 90% of 2000-2004
+  were already repowered by 2025. Central 1,180 MW in 2026-2028; early 4,250 MW.
+- **Tonnes reaching end of life, `retire.tonnes()`.** Material in what retires (plants by vintage, repowered rotors and
+  nacelles, transformers, EV packs), from per-MW, per-MWh, per-MVA and per-unit intensities in
+  `data/texas_fleet/material_intensity.csv`, each row with its source and location and a low and high from the
+  sources' ranges: NREL/TP-6A20-81483 (2023), JRC EUR 30095 EN (2020) and Cooperman et al. (2021) for wind; IEA-PVPS
+  T12-33:2026 for solar, per MW DC (the fleet's DC/AC ratio, 1.30); Jasper et al. (2026) for grid batteries, its
+  supplementary enclosure and balance-of-system split itemised; ABB's 250 MVA EPD and IEA-PVPS Table 49 for power and
+  pad-mount transformers, and DOE's 2024 distribution transformer rule (Table IV.17, 482 lb for the 25 kVA overhead
+  unit) with its 2012 TSD's design report for the split; Argonne (2010) and IEA (2021) for coal, combined cycle and
+  nuclear plants, IEA's copper, nickel, chromium, cobalt and molybdenum digitized from its figure; NREL (2015) via the
+  battery network's yard cost for EV pack modules. Gas steam, oil and biomass plants use coal's figures (a proxy);
+  simple-cycle turbines take package masses for steel (Baker Hughes LM6000PF, Siemens SGT-8000H) and the combined-cycle
+  metals (proxy), gas engines the Wartsila 34SG and 50SG leaflets' masses, and hydro Sullivan et al. (2010) and IEA
+  (2021) for steel, copper and aluminium, with dam concrete only in the high case (dams are rarely removed). Solar is split into the module (scaled by install
+  year to that year's module mass: crystalline silicon and CdTe at their masses, ITRPV efficiencies and IEA-PVPS LCI
+  reports, weighted by LBNL's thin-film share of US utility additions; 129 t/MW in 2008 to 58 in 2024) and the plant
+  (cabling, structure, foundations). Battery cell minerals reuse the battery network's ICCT/GREET intensities: grid
+  storage with the LFP share by vintage interpolated between global points (10% in 2015, 33% in 2020, 65% in 2022,
+  80% in 2023, 90% in 2025: Wood Mackenzie, IEA) and NMC811 standing in for NMC; EV packs by model-year chemistry.
+  Central, 2026-2050: about 37.6 Mt, of which 22.6 Mt is concrete (mostly wind foundations, often left partly in
+  place) and 8.7 Mt steel; 0.51 Mt of blade composite; 3.1 Mt of EV pack modules holding 32 kt of lithium, 199 kt of
+  nickel and 26 kt of cobalt; 21 kt of graphite and 1.7 kt of lithium in grid battery cells.
+- **EV battery packs, `retire.ev_packs()`.** Texas light-duty EVs reaching end of life, statewide, 2026-2050: the
+  registered stock by model year (Atlas EV Hub's copy of the Texas DMV file, snapshot 2026-06-01: 380,554 BEV and
+  74,687 PHEV, taken as in service at the end of 2025) and future sales (EIA AEO2026, West South Central, times Texas's
+  share of that division's EVs from AFDC/Experian 2025: 0.863 BEV, 0.668 PHEV; 2026 less the model-2026 vehicles
+  already registered; cases CB2026 by default, ALTTRNP and HM2026 by `--ev-sales`), each vintage retiring at a
+  vehicle survival curve (Weibull fits to Lu (2006) NHTSA for early, Greene and Leard (2022) via ORNL TEDB for central
+  and late), times the pack kWh and US chemistry of its model year (DOE FOTW and IEA Global EV Outlook). Packs retire
+  with the vehicle (failure replacement under 0.5% for model years 2016 on). Checks: AEO2026's 2025 WSC BEV sales
+  times Texas's share give 92 k, against the observed 2025 stock gain of 92.7 k. Central: 355 GWh (4.9 M vehicles)
+  retired 2026-2050, 1,265 GWh in service in 2050; early 575 GWh, late 270.
+- **The battery network's terms, `retire.network_eol()` and `retire.network_check()`.** Texas packs reaching end of
+  life by year, use (storage, ev) and the network's chemistry groups (lfp, nmc_hi, nmc_lo), and Texas's share of the
+  network's own US retirements to 2040 (its US placements retired at `battery.LIFECYCLE` lifetimes). Texas is inside
+  the network's US region, so this is a check, not an addition. Central: about 9-10% of US EV pack retirements from
+  2030, 2-3% of storage. The two lifetimes differ: the network retires storage at a 10-year mean (tool #6's central is
+  15) and EVs at Xu et al. (2020); at the network's 10 years Texas would be 11-12% of US storage retirements to 2030.
+  `scripts/texas_retire.py` writes `ev_packs.csv`, `ev_check.csv`, `network_eol.csv` and `network_check.csv`.
 
 - **Rare earths and magnets, PRELIMINARY (`critmin_net.ree`)**: a second network on the engine, from the frozen
   `data/ree_2023_2024/` inputs. Five deposit types, crack, separation (NdPr one good; Dy, Tb, La, Ce and the rest as

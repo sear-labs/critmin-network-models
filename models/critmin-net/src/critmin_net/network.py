@@ -91,11 +91,17 @@ SHIP_VALUE_SHARE = 0.02                           # assumption: trade costs 2% o
 # Stock of a good is carried from year to year in a region; what is drawn down supplies that year's balance
 # like production, and what is built up leaves it like demand. It is not production, so under rules of origin
 # (no_transship) stock is not re-exported: a reserve serves the region that holds it.
+STOCK_CAPITAL_RATE = 0.08                         # 0.19.0: the stock's capital cost a year where the run is not
+                                                  # discounted: real, the rate the battery horizon discounts and
+                                                  # annualises capital at (horizon.RATE, KNOBS discount)
 STOCKPILE = dict(
     regions=['US'],                               # who holds stock: a US strategic reserve; 'all' for any region
     stages=None,                                  # whose outputs can be stocked: None, every stage of the network
-    hold_share=0.10,                              # PLACEHOLDER, no source yet: holding cost a year, as a share of
-                                                  # the good's value (China's embedded cost, the trade-cost basis)
+    hold_share=None,                              # 0.19.0: holding cost a year, as a share of the good's value
+                                                  # (China's embedded cost, the trade-cost basis). None: the cost
+                                                  # of the capital tied up, which only an undiscounted run lacks
+                                                  # (STOCK_CAPITAL_RATE); a discounted run already charges it, as
+                                                  # a good made a year early costs (1 + rate) times as much there
     initial={},                                   # {(stage, good, region): stock at the start}; none by default
     max={},                                       # {(stage, region): ceiling on that stage's stock, every good
                                                   # summed, each year}; none by default
@@ -103,7 +109,11 @@ STOCKPILE = dict(
     hold_unit={},                                 # 0.15.0: {stage: cost per unit held a year}, on top of hold_share
                                                   # (goods whose value is nil, such as retired packs, still cost to
                                                   # store); none by default. Unreleased: a key may also be
-                                                  # (stage, good), for that good alone, ahead of its stage's
+                                                  # (stage, good), for that good alone, ahead of its stage's. Storage in a metal
+                                                  # warehouse: the LME's US rent caps for 2026/27 are 60 US cents
+                                                  # per tonne a day for cobalt and 59 for nickel (notice 25/187,
+                                                  # 13 Oct 2025), about 0.22 USD per kg a year, 1% or less of
+                                                  # either metal's value
     end_at_least_start=True)                      # no stock drawn in the horizon's last year, and each good ends at
                                                   # least where it started. Otherwise the end reads as a free
                                                   # drawdown, and stock stands in for capacity the last year lacks
@@ -433,6 +443,8 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
         sp_r = R if sp["regions"] == 'all' else list(sp["regions"])
         if not set(sp_r) <= set(R):
             raise ValueError(f"stockpile: regions {sorted(set(sp_r) - set(R))} are not in the model ({R})")
+        if sp["hold_share"] is None:               # the capital cost, unless discounting already charges it
+            sp["hold_share"] = 0.0 if disc else STOCK_CAPITAL_RATE
         stock = {(st, g, r, y): (m.addVar(ub=0.0) if sp["from_year"] is not None and y < sp["from_year"] else m.addVar())
                  for st in sp["stages"] for g in OUTT[st] for r in sp_r for y in Y}
     m.update()
