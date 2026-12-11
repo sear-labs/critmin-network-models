@@ -83,7 +83,10 @@ decision to output, by stage and region:
 - **Retirement:** existing mines and refineries retire at 4% a year; new plants serve 25 years.
 - **Shared plants:** one plant serves both anode routes, any cell chemistry, both NMC grades, and any black mass.
 - **Chemistry** is a choice within 10 points of IEA's mix in each region.
-- **Cobalt** is mined as a co-product of nickel, plus the DRC's copper-cobalt mines.
+- **Cobalt** is mined as a co-product of nickel, plus the DRC's copper-cobalt mines. Those are copper mines, so
+  `co_from_cu` (0.19.0, off) caps the DRC's cobalt mining at its 2024 output times an index of its copper output.
+  It does not bind with copper held at 2024: even without the export quota the horizon asks the DRC for at most
+  183 kt (2030), under the 220 kt it mined in 2024, as LFP takes over. No copper path for the DRC is frozen yet.
 - **Recycling:** shredding is open but costed. Hydromet+ starts from IEA's 2023 capacity and is built only where it
   pays.
 - **Second life:** in 2023-2024, 5% of retired packs (little was reused). After that, up to 80% of retired EV packs

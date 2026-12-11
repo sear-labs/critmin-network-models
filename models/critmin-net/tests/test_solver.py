@@ -595,3 +595,23 @@ def test_combine_battery_with_a_byproduct_adds_up():
     cnet, cparams, ckw = N.combine([(net, params, kw), ga])
     assert _obj(N, cnet, cparams, **ckw) == pytest.approx(_obj(N, net, params, **kw) + _obj(N, *ga), rel=1e-9)
 
+
+
+def test_horizon_drc_cobalt_follows_copper(horizon):
+    """KNOBS co_from_cu (0.19.0): the DRC's cobalt is its copper mines' co-product. Off by default. Copper held at 2024
+    never binds (the horizon asks the DRC for at most 183 kt, 2030, under its 220 kt of 2024), so the plan is the same;
+    with its copper falling to 60% from 2026 the cap binds, cobalt mining stays under it, and the plan costs more.
+    Watch it fail: drop the drc_copper_cobalt() call in build() and the last two asserts go red."""
+    from critmin_net import network as N
+    H, B, inp, cal, res = horizon
+    assert H.KNOBS["co_from_cu"] is None
+    y0, base, off = max(B.YEARS), inp["mine"][('Co', 'SPC', max(B.YEARS))], res["cost"]["obj"]
+    mined = lambda r, y: sum(v for (n, yy), v in r["detail"]["prod"].items() if yy == y and n[-1] == 'SPC'
+                             and n[0] == 'mine' and N.output(n[:-1]) == ('mine', 'Co'))
+    flat = H.run("cost", inputs=inp, cal=cal, knobs={"co_from_cu": True})
+    assert flat["status"] == 2 and flat["obj"] == pytest.approx(off, rel=1e-9)
+    path = {y0: 1.0, 2026: 0.6}
+    r = H.run("cost", inputs=inp, cal=cal, knobs={"co_from_cu": path})
+    assert r["status"] == 2
+    assert all(mined(r, y) <= base * H._line(path, y) * (1 + 1e-6) for y in r["detail"]["years"] if y > y0)
+    assert r["obj"] > off + 1e-6 * abs(off)
