@@ -148,11 +148,49 @@ transformer fleets with generation capacity (`installed_fleet_major.csv`, `insta
 - China's 220 kV+ additions in 2023: CEC 275,500 MVA (Y94, Y111) against the NEA's 257,000 (Y119).
 - K-Electric's grid-station capacity (Z300-Z302) was read from the 132 kV column; corrected to the total by the check.
 
+## Fifth collection (2026-12-11): what it still does not give
+
+- **DOE's certification database** gives brands and basic models, not makers' plants or countries: Toshiba's
+  "TTDI-IND" models (India) are the one foreign plant named; Wasion Americas states none. China's and the rest of the
+  world's qualified distribution shares stay 0, against 13-14% of US distribution imports observed.
+- **Canada:** no plant publishes 2023-2024 output in MVA. Large units come from unit counts (Varennes' long-run 45 a
+  year, Northern Transformer since 1981, Delta Star North's Hydro-Quebec contract) at the demand rules' mean sizes;
+  distribution from Pioneer Granby's units only, so it is left out. Statistics Canada's table 16-10-0117 has NAICS
+  3353 and 33531 only, the rows already held.
+- **Lead times by origin** come from bid tabulations (a handful of US utilities, 2023-2025) and makers' statements;
+  no series. USITC's 2023 survey gives US producers 3.0 years against importers' 1.5 years (L1, L2).
+- **Buyers' rules:** the rules are found (EU and UK procurement, KEPCO, India's order on bordering countries, Taiwan
+  for ICT only), but not the share of each country's demand they cover in practice, nor how often covered buyers use
+  their discretion. Japan, Canada and Australia have no rule found.
+- **Allied order books** by destination (how much of Korea's and the EU's makers' backlog is for the Middle East and
+  other third markets) are not given; the makers report totals and US shares only.
+
+## Sixth collection (2026-12-11): what it still does not give
+
+- **Taiwan's distribution capacity:** Fortune's capacity (23.6 GVA in 2023) lumps distribution and power units, and its
+  FY2024 and FY2025 reports drop the production tables; Allis gives units only, Shihlin and Tatung segments only;
+  MOEA's product statistics refuse automated access. So Taiwan's distribution plants are not in the allies'
+  distribution capacity (Fortune's is all in the large units), against 0.08 of US distribution imports observed.
+- **Canada's distribution output:** only Cam Tran's lifetime count (J101) and Pioneer Granby's units (E36) are
+  published; Carte, PTI, CES and Siemens Energy Trois-Rivieres give none.
+- **Brazil:** no capacity by plant for WEG's transformer plants, Romagnole, Comtrafo, Trael or Itaipu, and no
+  exporter's US share; RUS lists accept domestic products only, so they cannot show Brazilian or Colombian plants.
+- **Colombia:** DANE gives national output by class but not by plant, and suppresses Risaralda's figures; Magnetron's
+  capacity is not published. All of Colombia's capacity counts as qualified (an upper bound).
+- **Makers' destinations:** backlog by destination is published by Iljin only; the other Korean makers give totals.
+  Sales by destination are whole-company (HD Hyundai Electric consolidated; LS Electric's parent with automation), not
+  transformers alone. Siemens Energy and Hitachi Energy give no regional split of transformer orders; SGB-SMIT,
+  Mitsubishi and Koncar's power-transformer venture none at all.
+- **Sources that disagree:** Hyosung's 2023 domestic and export sales look swapped between its sales table and its
+  revenue note (O68, O75; the frozen A49 may use the wrong side); Iljin's 2024 heavy-equipment sales differ between
+  the sales table and the segment note (O170, O186); Siemens Energy Tenjo's capacity, 3,400 MVA (F20, 2019-2022)
+  against 5,000 MVA (J86, 2026, a press interview); Cam Tran's staff and floor area (E67, E68 against J102, J103).
+
 ## Stand-ins chosen for the backcast (2026-12-09)
 
 `critmin_net.grid` and `data/grid_backcast/anchors.csv` fill the gaps above; each stand-in row carries its rule. The
 first run had 206 stand-ins of 573 rows; after the second collection, 172 of 837 (the new rows are tariffs and
-freight); after the third, 126 of 837; with the supply curves' steps (2026-12-11), 206 of 1,137, the 80 new ones being the emergency step outside the US (the US Census's emergency ratio applied to every region, and labour's cost scaled as the region's cost is); with the qualified shares (2026-12-11), 220 of 1,187, the 14 new ones being the allies' large-unit share (1, an upper bound: the lists give factories, not capacity) and China's and the rest of the world's distribution and pad-mount shares (0: DOE's certification database refused automated access, so certified plants there are not counted; observed, they supply 13-14% of US distribution imports). Canada's qualified distribution plants (Hammond, Hitachi and ERMCO in Quebec, Powersmiths, Cam Tran) are not in the allies' capacity, which does not measure Canada. Replaced by the second collection: China's GOES capacity (S7, S8), the allies' and the rest of the world's
+freight); after the third, 126 of 837; with the supply curves' steps (2026-12-11), 206 of 1,137, the 80 new ones being the emergency step outside the US (the US Census's emergency ratio applied to every region, and labour's cost scaled as the region's cost is); with the qualified shares (2026-12-11), 220 of 1,187, the 14 new ones being the allies' large-unit share (1, an upper bound: the lists give factories, not capacity) and China's and the rest of the world's distribution and pad-mount shares (0: DOE's certification database refused automated access, so certified plants there are not counted; observed, they supply 13-14% of US distribution imports). Canada's qualified distribution plants (Hammond, Hitachi and ERMCO in Quebec, Powersmiths, Cam Tran) are not in the allies' capacity, which does not measure Canada. With the fifth collection (2026-12-11), 222 of 1,203: the allies' large-unit share is 0.60-0.62 from the listed plants with published output (a lower bound), Canada's large-unit plants join the allies' capacity from unit counts, and 8 new stand-ins: the US starting queue for pad-mount units and reactors (distribution's and large units' lengthening of lead times) and the allies' buyers' rules (covered utilities taken to use the discretion the rules give; the open share is Japan, Canada and Australia's part of the unpublished demand, by generation). With the sixth collection (2026-12-11), 218 of 1,202: the rest of the world's distribution and pad-mount shares are derived from Colombia's plants (DANE), no longer stand-ins at 0. Replaced by the second collection: China's GOES capacity (S7, S8), the allies' and the rest of the world's
 GOES capacity (S52, S53, S78, S80, S85, S99), assembly cost outside the US (revenue per kVA from filings, on one
 price basis with the US; Mexico by its pay), tariffs into the other regions (MFN and anti-dumping, P rows), freight
 into the US by origin (U rows), US distribution capacity (ERMCO's additions, U31-U34), and part of Mexico's and the

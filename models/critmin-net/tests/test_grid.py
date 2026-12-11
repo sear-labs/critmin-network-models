@@ -150,3 +150,61 @@ def test_backcast_solves_and_keeps_rules_of_origin():
             assert tx == pytest.approx(0.1 * (tx + rest))
     chk = G.check(o)
     assert {"China GOES output", "US GOES imports", "US imports, HS 850423 (substation+gsu)"} <= set(chk.metric)
+
+
+def test_order_queue_starts_from_2022s_lead_times_off_by_default():
+    """The queue owed at the start of 2023 is the US's, one per class and positive; with queue, network() passes it to
+    build() as params["backlog"] (on the US-standard goods with qualify). Off by default, so the baseline holds."""
+    I = G.load()
+    assert set(I["queue"]) == {(c, "US") for c in G.CLASSES} and all(v > 0 for v in I["queue"].values())
+    _, params0, _ = G.network(I)
+    assert "backlog" not in params0
+    _, params, _ = G.network(I, qualify=True, queue=True)
+    assert params["backlog"]["initial"] == {(c + G.US_STD, "US"): v for (c, _), v in I["queue"].items()}
+
+
+@pytest.mark.solver
+def test_queue_carries_unmet_orders_into_the_next_year():
+    pytest.importorskip("gurobipy")
+    o = G.solve(qualify=True, queue=True)
+    assert o["status"] == 2
+    y0, y1 = G.YEARS
+    for c in G.CLASSES:                          # delivered = new orders + owed before - owed at the year's end
+        owed0 = o["unmet"].get((c, 'US', y0), 0.0)
+        assert o["delivered"][c, 'US', y0] == pytest.approx(o["demand"][c, 'US', y0] + o["queue_start"][c, 'US'] - owed0)
+        assert o["delivered"][c, 'US', y1] == pytest.approx(o["demand"][c, 'US', y1] + owed0
+                                                            - o["unmet"].get((c, 'US', y1), 0.0))
+        for y in G.YEARS:                        # and what was delivered was made at home or imported
+            got = (o["output"].get(('transformer', c, 'US', y), 0.0)
+                   + sum(v for (s, g, x, b, yy), v in o["flows"].items() if (s, g, b, yy) == ('transformer', c, 'US', y))
+                   - sum(v for (s, g, x, b, yy), v in o["flows"].items() if (s, g, x, yy) == ('transformer', c, 'US', y)))
+            assert got == pytest.approx(o["delivered"][c, 'US', y], abs=1e-6)
+    chk = G.check(o)
+    assert "US order to delivery, distribution" in set(chk.metric)
+
+
+@pytest.mark.solver
+def test_import_cap_bounds_a_buyers_imports_from_one_exporter():
+    pytest.importorskip("gurobipy")
+    free = G.solve()
+    key = ('transformer', 'substation', 'CHN', 'ALLY')
+    assert any(v > 1.0 for (s, g, x, b, y), v in free["flows"].items() if (s, g, x, b) == key)
+    o = G.solve(import_cap={key: 0.0, ('transformer', 'gsu', 'CHN', 'ALLY'): {2024: 0.25}})
+    assert o["status"] == 2
+    assert not any(v > 1e-6 for (s, g, x, b, y), v in o["flows"].items() if (s, g, x, b) == key)
+    gsu = o["flows"].get(('transformer', 'gsu', 'CHN', 'ALLY', 2024), 0.0)
+    assert gsu <= 0.25 * o["demand"]['gsu', 'ALLY', 2024] + 1e-6
+
+
+@pytest.mark.solver
+def test_allies_buyers_rules_cap_china_and_the_rest_of_the_world_together():
+    pytest.importorskip("gurobipy")
+    inp = G.load()
+    caps = {(c, x, r, y): v for (c, x, r, y), v in inp["home"].items()}
+    assert {c for c, *_ in caps} == {"distribution", "substation", "reactor"}      # generators' classes uncapped
+    assert all(x == ("CHN", "ROW") and r == "ALLY" and 0 < v < 1 for (c, x, r, y), v in caps.items())
+    o = G.solve(inp, home=True)
+    assert o["status"] == 2
+    for (c, x, r, y), v in caps.items():
+        got = sum(o["flows"].get(('transformer', c, e, r, y), 0.0) for e in x)
+        assert got <= v * o["demand"][c, r, y] + 1e-6

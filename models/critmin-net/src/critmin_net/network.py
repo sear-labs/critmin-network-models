@@ -259,7 +259,7 @@ def by_year(v, y):
 
 def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, losses=None, reserves=None, life=None,
           lead=None, route_share=None, extra_demand=None, base=None, quad_cost=None, cost_curve=None,
-          demand_curve=None, tariffs=None, pools=None, demand_parts=None, freight=None):
+          demand_curve=None, tariffs=None, pools=None, demand_parts=None, freight=None, import_cap=None):
     """Add the network to model m; returns (objective expression, handles).
 
     fix_int: integer solution from a previous solve; fixes the integers so the LP gives duals.
@@ -313,7 +313,15 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
       (init_cap by year, so it can retire) plus what was built and is still within params["build_life"] ({stage:
       years}, 25 where not given); otherwise (the default) last year's capacity plus this year's arrivals.
     route_share's shares may also be {region: share or {year: share}} (a region left out is not bounded).
+    import_cap: {(stage, good, exporter, importer): share or {year: share}}, buyers' rules: the importer's imports of
+      the good from that exporter (every route's arcs together) at most that share of the importer's final demand for
+      it (a year without a share is not bounded). exporter may be a tuple of regions, capped together. None: no bound,
+      as before.
     params["short_last"]: True allows unmet demand in the last year too (a run that builds nothing); default False.
+    params["backlog"]: an order queue (needs shortage_mult). None (the default): unmet demand is lost. A dict: what
+      goes unmet in a year is still owed and joins the next year's demand, so short[...] is the queue at the year's
+      end, paying the shortage penalty once for each year it waits; every year may end with a queue (short_last is
+      implied). backlog["initial"]: {(good name, region): units owed at the first year's start}, {} for none.
     params["cap_max"]: {node: number or {year: number}}, a ceiling on a node's capacity (0.13.0). reserves' keys may be
       a tuple of nodes drawing on one deposit (a mine and its expansion), whose extraction is summed (0.13.0).
     Recipe and co-product coefficients may be numbers or {year: number} (intensities that change over time).
@@ -474,9 +482,23 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     # Not in the last year: capacity for it serves one year, so the horizon's end would read as a shortage; unless
     # params["short_last"] (a run that builds nothing, such as a backcast, where the last year is like the others).
     short_stage = {name: st for st in nt["short_stages"] if st in STG for name in OUTT[st]}
+    queue = p.get("backlog")                       # unmet orders carried to the next year (params["backlog"])
+    if queue is not None:
+        if not short_mult:
+            raise ValueError("backlog: needs params['shortage_mult'] (the cost of a year's wait)")
+        bad = [k for k in queue.get("initial", {}) if k[0] not in short_stage or k[1] not in R]
+        if bad:
+            raise ValueError(f"backlog: initial keys {bad} are not (a short_stages good, a region)")
     short = ({(to, r, y): m.addVar() for to in short_stage for r in R for y in Y
-              if y < max(Y) or p.get("short_last", False)}
+              if y < max(Y) or p.get("short_last", False) or queue is not None}
              if short_mult else {})
+
+    def owed(name, r, y):                          # orders carried into year y (params["backlog"])
+        if queue is None:
+            return 0.0
+        if y == min(Y):
+            return float(queue.get("initial", {}).get((name, r), 0.0))
+        return short.get((name, r, max(x for x in Y if x < y)), 0.0)
     eol_of = {}                                    # end-of-life good: the processes whose output retires into it
     for q, (eol, _) in LIFE.items():
         eol_of.setdefault(eol, []).append(q)
@@ -539,6 +561,8 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
                 use = (quicksum(flow[s][k, y] for n in makers[g, r] for k in t_out[s][n])
                        + quicksum(cons[n, g, y] for n in users[g, r]))
                 demand = region_demand(g, r, y)
+                if short_stage.get(name) == s:
+                    demand = demand + owed(name, r, y)
                 use += demand
                 if (g, r, y) in served_at:
                     use += quicksum(served_at[g, r, y])
@@ -645,6 +669,15 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
             for y in Y:
                 m.addConstr(quicksum(stock[st, g, r, y] for g in OUTT[st] if (st, g, r, y) in stock) <= cap_s)
 
+    for (s, b, x, r), share in (import_cap or {}).items():   # buyers' rules: imports from x <= share x demand
+        xs = (x,) if isinstance(x, str) else tuple(x)
+        if s not in STG or not set(xs) <= set(R) - {r} or r not in R or b not in OUTT[s]:
+            raise ValueError(f"import_cap: {(s, b, x, r)} is not (a stage, its good, regions, another region)")
+        arcs = [k for k, a in enumerate(trade[s]) if a[-3] == b and a[-2] in xs and a[-1] == r]
+        for y in Y:
+            sh = share.get(y) if isinstance(share, dict) else share
+            if sh is not None and arcs:
+                m.addConstr(quicksum(flow[s][k, y] for k in arcs) <= float(sh) * region_demand((s, b), r, y))
     if no_transship:                               # rules of origin: exports of a good <= own production of it
         for s in STG:                              # (a base good: production plus what the region buys)
             for r in R:

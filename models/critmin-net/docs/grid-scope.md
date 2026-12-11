@@ -345,6 +345,141 @@ approved-supplier lists and the cooperatives' (RUS) lists in `qualification.csv`
 The orders collection (`orders.csv`, ids B: makers' order books and US buyers' queues, 2020-2025) is frozen for the
 order queue, which is next; nothing reads it yet.
 
+### The order queue, the allies' share and buyers' rules (2026-12-11)
+
+A fifth collection, checked and frozen the same day (`SOURCES.md`): DOE's certification database (brands only),
+Canada's plants, lead times by origin, and buyers' rules outside the US. 93 of its rows were checked: 88 confirmed,
+5 corrected (`verification_6.csv`).
+
+**The order queue** (`grid.solve(queue=True)`, off by default; the engine's `params["backlog"]`):
+- orders not delivered in a year are owed the next year, and each year of waiting costs the shortage penalty;
+- the queue at the start of 2023 is 2022's demand times the lengthening of lead times from 2019 to 2022 (distribution
+  2.5 to 12 months, large units 12 to 24): 59 GVA of distribution units and 373 GVA of substation and step-up units;
+  pad-mount and reactors are stand-ins;
+- the 2023-2024 lead times stay checks: the queue's wait, by Little's law, is 2019's lead time plus 12 x the queue at
+  the year's end over what was delivered.
+
+**The allies' large-unit qualified share**: 0.62 (2023) and 0.60 (2024), from 1. Korea's four makers, Taiwan's
+Fortune, Siemens Energy's Weiz and Linz and SGB Regensburg (on US lists with published output) and Canada's plants,
+over the allies' large capacity. Listed plants without published output are left out: a lower bound.
+
+**Canada** joins the allies' large-unit capacity: about 9.5-9.8 GVA from Varennes (45 units a year), Northern
+Transformer and Delta Star North, at the demand rules' mean sizes; a lower bound. No Canadian distribution plant
+publishes output in MVA, so its distribution capacity is still left out. The default run does not move ($64,497M):
+the allies' large capacity had room to spare.
+
+**Buyers' rules outside the US** (`grid.solve(home=True)`, off by default; the engine's `import_cap`): the allies'
+imports of distribution, substation units and reactors from China and the rest of the world together are capped at
+the share of their demand held by utilities with no rule against them.
+- EU and UK utilities may reject tenders over 50% from countries outside the procurement agreement and the EU's trade
+  deals (China, India, Turkey among them) and must prefer agreement goods within 3%; TenneT's framework went to four
+  European and US makers. KEPCO buys from makers with a Korean factory. Japan, Canada and Australia have no rule.
+- Open share: Japan's, Canada's and Australia's part of the unpublished demand, by generation: 0.31 of distribution
+  and 0.35 of substation demand. A stand-in: it takes covered buyers to use the discretion the rules give.
+- Step-up and pad-mount units are generators' purchases, mostly outside these rules: not capped. Nor is the rest of
+  the world's demand: India's bar on bordering countries' bidders binds its central utilities, whose share is unknown.
+
+**Results** (2024 unless marked; the queue runs include qualification):
+
+| Check | Default | Qualified | + queue | + queue, home | + queue, home, curves | Observed |
+|---|---|---|---|---|---|---|
+| US import share, distribution | 1.00 | 0.32 | 0.29 | 0.29 | 0.29 | 0.275 |
+| US import share, substation and step-up | 1.00 | 0.84 | 0.76 | 0.76 | 0.81 | 0.80 |
+| Allied share of large-unit imports (850423) | 0.26 | 0.61 | 0.62 | 0.62 | 0.60 | 0.56 |
+| Mexico's share of large-unit imports | 0.21 | 0.25 | 0.24 | 0.24 | 0.25 | 0.24 |
+| Rest of the world's share of large-unit imports | 0.53 | 0.14 | 0.14 | 0.14 | 0.15 | 0.17 |
+| US order to delivery, distribution, months | | | 8.9 | 8.9 | 5.3 | 24 |
+| US order to delivery, pad-mount, months | | | 16.7 | 16.7 | 12.0 | 24 (distribution's) |
+| US order to delivery, substation and step-up, months | | | 14.2 | 14.2 | 12.0 | 36 |
+| US orders owed at the year's end, GVA | 0 | 13 | 253 | 253 | 97 | not measured |
+| Allies' substation imports from China and the rest, GVA | 167 | 167 | 167 | 58 | 58 | |
+
+- With the queue, the US import shares are against what was delivered (new orders plus the backlog), so they include
+  the backlog's imports; the import share for distribution is now within the observed 25-30%.
+- The queue holds, but the wait is a third to a half of the quoted lead times. The starting queue counts only the
+  lengthening of lead times to 2022, and US plants run full with nothing built in a backcast, so the queue does not
+  grow as observed; quoted lead times also include engineering and test slots the model does not have.
+- **The observed shares by origin were wrong until now.** The checks summed only the partners the first collection
+  listed (four for the allies' large units: Korea, Austria, the Netherlands, Canada), so the allies' observed share of
+  US large-unit imports read 0.33; with every partner (`us_imports_by_partner.csv`, ids V) it is 0.56 in 2024 and 0.59
+  in 2023, and the rest of the world's 0.17. The model's 0.60-0.62 is close. Every earlier table in this document that
+  gives an observed allied or rest-of-world share by origin has the same fault.
+- The caps work as designed: the allies' utilities buy 109 GVA of substation units at home instead of from China. But
+  the US results do not move. The home demand is met from the allied capacity that is not on US lists (40% of it,
+  which can make IEC units only), so the listed plants stay free for US buyers. Observed, the listed plants (Korea's
+  four makers, Siemens Energy) also serve KEPCO and EU utilities, and were booked to 2027 (L23).
+- Distribution by origin, 2024, observed with every partner: Mexico 0.31, the allies 0.49 (Korea 0.31, Canada 0.08,
+  Taiwan 0.08), China 0.03, the rest 0.17 (Brazil 0.10, Colombia 0.05); the model gives Mexico 0.60, the allies 0.40,
+  the rest 0. The allies' qualified distribution share (Korea's Sanil and Jeryong) leaves out Canada and Taiwan, and the
+  rest of the world's (0) leaves out Brazil's and Colombia's plants.
+- With the queue, US plants run full in every class, substation units included (without it they made none): qualified
+  capacity is scarce, so the US substation cost no longer decides whether US plants produce, only the US price.
+
+### Taiwan, Colombia, Canada's distribution plants and the listed plants' home buyers (2026-12-11)
+
+A sixth collection, checked and frozen the same day (`SOURCES.md`): distribution plants in Taiwan, Canada, Brazil and
+Colombia (`plants_distribution.csv`, ids J) and the US-listed allied makers' sales and backlog by destination
+(`makers_destinations.csv`, ids O). 58 of its rows were checked: 57 confirmed, 1 corrected (a wording fix, applied in the row; `verification_7.csv`).
+
+**Why the buyers' rules changed nothing.** Two reasons. The allies are one region, so the model met Korea's and
+Taiwan's home demand from Japan's and the EU's plants that are not on US lists (they can make IEC units only), which
+left the listed plants free for US buyers. And the observed shares it was compared against counted four partners
+(previous section); with every partner the model was already close for large units.
+
+**Changes** (all inputs; nothing fitted to a year):
+- **Taiwan joins the allies' demand.** Its makers (Fortune) were already in the allies' capacity and its exports in
+  their trade checks, but its demand sat in the rest of the world's: about 15 GVA a year moves. The default run moves
+  by $6M, to $64,503M.
+- **Listed plants serve home buyers first** where utilities buy at home under a rule (KEPCO, Taipower, EU utilities):
+  each country's demand is met by its own plants in proportion to their capacity, so its listed plants make the
+  listed share of it, and that much qualified capacity is not open to US buyers: 37-44 GVA of substation units, 26-30
+  of step-up units, 1.5 of distribution. The allies' large-unit qualified share falls from 0.60-0.62 to 0.47-0.52.
+- **Canada's distribution plants** join the allies' capacity, all qualified: Cam Tran (a million units over 1982-2023)
+  and Pioneer Granby (1,200 three-phase units a year), about 2 GVA. A lower bound: Carte, PTI, CES and Siemens Energy
+  Trois-Rivieres publish no output.
+- **Colombia's plants** are named in the rest of the world's capacity (DANE's manufacturing survey: distribution
+  transformers USD 221-353M, power transformers USD 133-170M a year), out of the unmeasured remainder, so the total does
+  not change. All of them count as qualified: Colombian plants are on the RUS pad-mount list and in US municipal bids,
+  and Siemens Energy Tenjo builds to ANSI/IEEE and DOE's efficiency levels. The rest of the world's qualified
+  distribution share goes from 0 to 0.02-0.03; its large-unit share from 0.08-0.10 to 0.10-0.12.
+
+**Tried and not used:**
+- **The makers' own order books** as the hold: each Korean maker's 2022 sales outside North America, for the years
+  its end-2022 backlog covers (HD Hyundai Electric 0.79 of sales and 1.68 years; Hyosung Changwon 0.95 and 1.92). It
+  cut the allies' share of US large-unit imports to 0.42 and raised US orders owed to 504 GVA. Its inputs do not fit
+  together: the sales splits are whole-company (HD Hyundai Electric consolidated, LS Electric's parent includes
+  automation), and Korea's capacities (CBSA, P182-P185) carry no year. The data are frozen for a later, per-product
+  version.
+- **Brazil as qualified for distribution** (an upper bound, as for large units): it gave the rest of the world 0.51 of
+  US distribution imports (0.17 observed). No Brazilian distribution plant is on a list or in a bid read, so Brazil is
+  not counted.
+
+**Results** (2024; the queue runs include qualification):
+
+| Check | Default | Qualified | + queue | + queue, home | + queue, home, curves | Observed |
+|---|---|---|---|---|---|---|
+| US import share, distribution | 1.00 | 0.41 | 0.34 | 0.34 | 0.34 | 0.275 |
+| US import share, substation and step-up | 1.00 | 0.78 | 0.74 | 0.74 | 0.74 | 0.80 |
+| Distribution imports (850421): Mexico | 0 | 0.47 | 0.47 | 0.47 | 0.47 | 0.31 |
+| the allies | 1.00 | 0.30 | 0.30 | 0.30 | 0.30 | 0.49 |
+| the rest of the world | 0 | 0.24 | 0.24 | 0.24 | 0.24 | 0.17 |
+| China | 0 | 0 | 0 | 0 | 0 | 0.03 |
+| Large-unit imports (850423): Mexico | 0.21 | 0.28 | 0.26 | 0.26 | 0.26 | 0.24 |
+| the allies | 0.28 | 0.53 | 0.55 | 0.55 | 0.55 | 0.56 |
+| the rest of the world | 0.51 | 0.19 | 0.19 | 0.19 | 0.19 | 0.17 |
+| China | 0 | 0 | 0 | 0 | 0 | 0.03 |
+| US order to delivery, distribution / pad-mount / large, months | | | 6.9 / 14.8 / 15.8 | same | 3.5 / 10.3 / 12.7 | 24 / 24 / 36 |
+| US orders owed at the year's end, GVA | 0 | 12 | 302 | 302 | 114 | not measured |
+| Objective, $M | 64,503 | 67,710 | 91,374 | 91,900 | 82,708 | |
+
+- Large units now match by origin within 0.02-0.03.
+- Distribution does not yet. Colombia alone (12 GVA of capacity) takes 0.24 against the rest of the world's 0.17
+  observed (Colombia 0.05, Brazil 0.10), and the allies get 0.30 against 0.49. The missing allied plants are Taiwan's:
+  Fortune's capacity is not split by class (it is all in the large units) and Allis gives units only. Taiwan shipped
+  0.08 of US distribution imports and Canada 0.08, against Canada's 2 GVA here.
+- US distribution plants make less than observed (import share 0.34 against 0.275), because Colombia's capacity is
+  all counted as qualified (an upper bound: 69% of its 2024 distribution sales were exported, J66).
+
 ## Decisions
 
 - Grid equipment as separate chains on one engine, coupled by fixed demand and iterated; transformers first;

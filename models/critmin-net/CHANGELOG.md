@@ -81,6 +81,37 @@ version and says why here.
   demand in the last year too; off by default). Two frozen collections: `qualification.csv` (159 rows, ids Q) and
   `orders.csv` (401 rows, ids B, for the order queue; not read yet), with `verification_5.csv` (143 rows checked, 134
   confirmed, 8 corrected, 1 not reached). The default backcast is unchanged (`docs/grid-scope.md`, qualification).
+- **The order queue and buyers' rules for the transformer backcast** (`grid.solve(queue=True, home=True)`; off by
+  default). Engine: `params["backlog"]` (unmet orders owed the next year at the shortage penalty per year waited, from
+  a starting queue) and `build(import_cap=...)` (an importer's imports from one or several exporters at most a share
+  of its demand). The grid's starting US queue comes from the lengthening of lead times from 2019 to 2022; the
+  2023-2024 lead times stay checks (the queue's wait by Little's law). The allies' imports of distribution, substation
+  units and reactors from China and the rest of the world are capped at the share of their demand held by utilities
+  under no rule (Japan, Canada, Australia; stand-in). The allies' large-unit qualified share is 0.60-0.62, from 1, and
+  Canada's large-unit plants (about 9.5 GVA) join the allies' capacity. With the queue, US plants run full in every
+  class and the US distribution import share is 0.29 (observed 0.275); the wait is a third to a half of the quoted
+  lead times, and the allies' share of US large-unit imports stays about twice the observed. With the queue, the
+  import-share checks divide by what was delivered. A fifth collection: `doe_certification.csv` (50 rows, ids C),
+  `plants_canada.csv` (85, E), `lead_times_origin.csv` (229, L), `buyers_rules.csv` (117, R), with
+  `verification_6.csv` (93 checked, 88 confirmed, 5 corrected). The default backcast is unchanged at $64,497M
+  (`docs/grid-scope.md`, the order queue).
+- **Fixed: the transformer backcast's import checks by origin** counted only the partners the first collection
+  listed, so the allies' and the rest of the world's observed shares were too low (the allies' share of US large-unit
+  imports read 0.33; with every partner it is 0.56). They now sum every partner (`us_imports_by_partner.csv`, 280
+  rows, ids V, UN Comtrade). Checks only; no input moves.
+- **The transformer backcast: Taiwan's demand with the allies, home buyers first, Canada's and Colombia's
+  distribution plants.** Taiwan's demand moves from the rest of the world to the allies, where its makers' capacity
+  and its exports already were (about 15 GVA a year; the default backcast moves from $64,497M to $64,503M). Where
+  utilities buy at home under a rule (Korea, Taiwan, the EU), each country's listed plants make their share of its
+  demand, and that much of the allies' qualified capacity is not open to US buyers (the large-unit qualified share
+  falls from 0.60-0.62 to 0.47-0.52). Canada's distribution plants (Cam Tran, Pioneer Granby; about 2 GVA) join the
+  allies' capacity, and Colombia's plants (DANE) are named in the rest of the world's, all qualified. With
+  qualification, the queue and buyers' rules, US large-unit imports by origin match within 0.03 (the allies 0.55
+  against 0.56); distribution does not yet (the allies 0.30 against 0.49, the rest of the world 0.24 against 0.17), and
+  Taiwan's distribution capacity is still missing. A hold from the makers' own 2022 sales by destination and Brazil as
+  qualified for distribution were tried and not used (`docs/grid-scope.md`). A sixth collection:
+  `plants_distribution.csv` (111 rows, ids J) and `makers_destinations.csv` (269, O), with `verification_7.csv`
+  (58 checked, 57 confirmed, 1 corrected).
 
 ## 0.18.0 (2026-12-05)
 

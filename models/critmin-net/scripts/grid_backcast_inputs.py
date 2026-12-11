@@ -29,7 +29,9 @@ rows = pd.concat([pd.read_csv(D + f, dtype=str).fillna("") for f in
                    "demand.csv", "costs_prices_policy.csv", "plants_mexico.csv", "plants_allies.csv",
                    "plants_row_china.csv", "policy_outside_us.csv", "goes_producers.csv",
                    "us_plants_freight.csv", "national_output.csv", "makers.csv", "plant_facts.csv",
-                   "installed_fleet_major.csv", "installed_fleet_other.csv", "qualification.csv", "orders.csv"]]).set_index("id")
+                   "installed_fleet_major.csv", "installed_fleet_other.csv", "qualification.csv", "orders.csv",
+                   "doe_certification.csv", "plants_canada.csv", "lead_times_origin.csv", "us_imports_by_partner.csv",
+                   "makers_destinations.csv", "plants_distribution.csv"]]).set_index("id")
 
 
 def v(i):
@@ -213,7 +215,9 @@ def gen(country, y, s="total"):
     return v(i)
 
 
-ALLY_C = ["EU", "Japan", "South Korea", "Canada", "Australia", "United Kingdom"]  # as the tariffs' MEMB["ALLY"]
+ALLY_C = ["EU", "Japan", "South Korea", "Canada", "Australia", "United Kingdom", "Taiwan (China)"]  # the tariffs'
+# MEMB["ALLY"] and Taiwan: its makers (Fortune) are in the allies' capacity and its exports in their trade checks, so
+# its demand is theirs too (in the rest of the world until 2026-12-11)
 REG_C = {"US": ["United States"], "MEX": ["Mexico"], "CHN": ["China"], "ALLY": ALLY_C}
 
 
@@ -635,15 +639,28 @@ for y in YRS:
     fortune = v("A250") / 1000
     al_d = (jp["distribution"] + eu["distribution"] + krd) / u_al / 1000
     al_p = (jp["padmount"] + eu["padmount"]) / u_al / 1000
-    al_l = (jp["large"] + eu["large"]) / u_al / 1000 + kor + fortune
+    # Canada (not in METI, PRODCOM or KOSIS): its large-unit plants' published output, units at the demand rules'
+    # mean sizes, over the allies' utilisation: Hitachi Energy Varennes 45 a year (E13, 1971-2021 mean), Northern
+    # Transformer 500 since 1981 (E51, to 2019: 39 years), Delta Star North's Hydro-Quebec contract 50 over 7 years
+    # (E35, a floor for the plant). A lower bound: no plant publishes 2023-2024 output in MVA.
+    can_l = (v("E13") * lpt_kva + (v("E51") / 39 + v("E35") / 7) * mpt_mva) / u_al / 1000
+    al_l = (jp["large"] + eu["large"]) / u_al / 1000 + kor + fortune + can_l
+    # Canada's distribution plants, a lower bound as for its large units: Cam Tran, the largest, made a million units
+    # in 1982-2023 (J101: 24,400 a year) at the US mean in-service size, 42.86 kVA (M1, M2); Pioneer Granby 1,200
+    # three-phase pad-mounts a year before its expansion (E36: 2,400 after it, 'about 100 a month' before) at the
+    # geometric mean of the bid sizes, 75-2,500 kVA (stand-in). Carte, PTI, CES and Siemens Energy Trois-Rivieres
+    # publish no output.
+    can_d = v("J101") / 41 * (3000 / 70) / u_al / 1e6
+    can_p = v("E36") / 2 * math.sqrt(75 * 2500) / u_al / 1e6
+    al_d, al_p = al_d + can_d, al_p + can_p
     big = DEM[y]["ALLY"]["substation"] + DEM[y]["ALLY"]["gsu"]
     CAP[y]["ALLY"] = dict(distribution=al_d, padmount=al_p, substation=al_l * DEM[y]["ALLY"]["substation"] / big,
                           gsu=al_l * DEM[y]["ALLY"]["gsu"] / big, reactor=al_l * DEM[y]["ALLY"]["reactor"] / big)
     jvs = ", ".join(f"{b} {jv[b]:,.0f}" for b in JB)
-    alids = ";".join(JB["distribution"] + JB["padmount"] + JB["large"]) + ";" + ";".join(EUV[y].values()) + f";{KIND[y]};P182;P183;P184;P185;A250;" + ids_al
+    alids = ";".join(JB["distribution"] + JB["padmount"] + JB["large"]) + ";" + ";".join(EUV[y].values()) + f";{KIND[y]};P182;P183;P184;P185;A250;E13;E51;E35;" + ids_al
     for c in CLS:
         CAPNOTE["ALLY", c, y] = ("derived", alids,
-            f"Output over utilisation {u_al:.3f} (median of Korea's makers and Fortune, {y}). Japan (METI) {jp['distribution']:,.0f} / {jp['padmount']:,.0f} / {jp['large']:,.0f} MVA by band (standard and moulded; non-standard to 10 MVA; 10 MVA and over); EU (PRODCOM, <=650 kVA / 650 kVA-10 MVA / >10 MVA) value at Japan's value per MVA of the band ({jvs} USD/MVA) = {eu['distribution']:,.0f} / {eu['padmount']:,.0f} / {eu['large']:,.0f} MVA; Korea's general industrial transformers (KOSIS value, {KIND[y]}) at Japan's distribution value = {krd:,.0f} MVA (distribution). Large units add Korea's four makers' capacity {kor:,.0f} GVA (P182-P185) and Fortune {fortune:,.1f} GVA (A250). Large split substation:step-up by ALLY demand, reactors with them. Not measured: Korea's utility distribution transformers, Canada, the UK (small; its >10 MVA output is 0), Australia, Taiwan beyond Fortune: a lower bound. EU MVA at Japan's 2023-24 prices (a weak yen): at higher EU prices the EU's MVA would be lower.")
+            f"Output over utilisation {u_al:.3f} (median of Korea's makers and Fortune, {y}). Japan (METI) {jp['distribution']:,.0f} / {jp['padmount']:,.0f} / {jp['large']:,.0f} MVA by band (standard and moulded; non-standard to 10 MVA; 10 MVA and over); EU (PRODCOM, <=650 kVA / 650 kVA-10 MVA / >10 MVA) value at Japan's value per MVA of the band ({jvs} USD/MVA) = {eu['distribution']:,.0f} / {eu['padmount']:,.0f} / {eu['large']:,.0f} MVA; Korea's general industrial transformers (KOSIS value, {KIND[y]}) at Japan's distribution value = {krd:,.0f} MVA (distribution). Distribution adds Canada's Cam Tran (J101) and pad-mounts Pioneer Granby (E36), {can_d:,.2f} and {can_p:,.2f} GVA. Large units add Korea's four makers' capacity {kor:,.0f} GVA (P182-P185), Fortune {fortune:,.1f} GVA (A250) and Canada's large-unit plants {can_l:,.1f} GVA (Varennes 45 units a year E13, Northern Transformer E51 and Delta Star North E35, at the demand rules' mean sizes, over utilisation: a lower bound). Large split substation:step-up by ALLY demand, reactors with them. Not measured: Korea's utility distribution transformers, Canada, the UK (small; its >10 MVA output is 0), Australia, Taiwan beyond Fortune: a lower bound. EU MVA at Japan's 2023-24 prices (a weak yen): at higher EU prices the EU's MVA would be lower.")
     # China: national output over its makers' utilisation (Sanbian, JSHP, TBEA), split by China's demand
     cn_out = v("T485" if y == 2023 else "T486")
     CAP[y]["CHN"] = by_dem("CHN", cn_out / u_cn)
@@ -669,13 +686,19 @@ for y in YRS:
     bra = v("N803" if y == 2023 else "N828") / vb / 1000
     tur = (v("W342") + v("W343") / 2 + v("W355") + v("W363") + v("W365")) / 1000
     rowtot = sum(d[c] for c in CLS if c != "reactor")
-    rest = max(0.0, (1 - IN_FRAC[y]) * rowtot - rus - bra - tur)
-    rowcap = ind + (rus + bra) / u_ro + tur + rest / u_ro
+    # Colombia (DANE's manufacturing survey, all plants): distribution transformers to 34.5 kV and power transformers
+    # above it, output value at the model's value per MVA of the class
+    col_d = v("J62" if y == 2023 else "J65") / vpm("ROW", "distribution", y) / 1000
+    col_lv = float(re.search(r"= USD ([0-9.]+)M", rows.loc["J71" if y == 2023 else "J73", "note"]).group(1)) * 1e6
+    col_l = col_lv / vpm("ROW", "substation", y) / 1000      # J71/J73 hold units; their notes the output value
+    rest = max(0.0, (1 - IN_FRAC[y]) * rowtot - rus - bra - tur - col_d - col_l)
+    rowcap = ind + (rus + bra + col_d + col_l) / u_ro + tur + rest / u_ro
     CAP[y]["ROW"] = by_dem("ROW", rowcap)
     for c in CLS:
-        CAPNOTE["ROW", c, y] = ("derived", "T489;" + ("W498" if y == 2023 else "W499") + ";" + ("N803" if y == 2023 else "N828") + ";W342;W343;W355;W363;W365;" + ids_ro,
-            f"India about 400 GVA (T489, SECONDARY, 300 makers organised and not, 2025) + Russia's output {rus:,.1f} GVA (Rosstat) and Brazil's liquid transformers USD {v('N803' if y == 2023 else 'N828')/1e9:.2f}bn (IBGE) at the model's value per MVA ({vb:,.0f} USD/MVA) = {bra:,.1f} GVA, both over utilisation {u_ro:.3f} (median of India's makers and Tirathai, FY2023-24 and FY2024-25) + Turkey's plants {tur:,.0f} GVA (Astor 32 power and 30 distribution, Europower 32, GE Gebze 40 in 2017, BEST 50 in 2017: W342, W343, W355, W363, W365; years 2017-2026) + the rest of non-India demand made locally {rest:,.1f} GVA / utilisation = {rowcap:,.0f} GVA, split by ROW demand. Not measured: the Middle East, South-East Asia, Africa, the rest of Latin America, Vietnam, Iran, Ukraine (their demand is the 'rest').")
-    COMP[y] = dict(jv=jv, u_al=u_al, al_d=al_d, al_p=al_p, al_l=al_l, bra=bra, u_ro=u_ro, rowcap=rowcap)
+        CAPNOTE["ROW", c, y] = ("derived", "T489;" + ("W498" if y == 2023 else "W499") + ";" + ("N803" if y == 2023 else "N828") + ";" + ("J62;J71" if y == 2023 else "J65;J73") + ";W342;W343;W355;W363;W365;" + ids_ro,
+            f"India about 400 GVA (T489, SECONDARY, 300 makers organised and not, 2025) + Russia's output {rus:,.1f} GVA (Rosstat) and Brazil's liquid transformers USD {v('N803' if y == 2023 else 'N828')/1e9:.2f}bn (IBGE) at the model's value per MVA ({vb:,.0f} USD/MVA) = {bra:,.1f} GVA, both over utilisation {u_ro:.3f} (median of India's makers and Tirathai, FY2023-24 and FY2024-25) + Colombia's output (DANE: distribution USD {v('J62' if y == 2023 else 'J65')/1e6:,.0f}M and power USD {col_lv/1e6:,.0f}M, J62/J65, J71/J73, at the model's values per MVA) {col_d:,.1f} + {col_l:,.1f} GVA over the same utilisation + Turkey's plants {tur:,.0f} GVA (Astor 32 power and 30 distribution, Europower 32, GE Gebze 40 in 2017, BEST 50 in 2017: W342, W343, W355, W363, W365; years 2017-2026) + the rest of non-India demand made locally {rest:,.1f} GVA / utilisation = {rowcap:,.0f} GVA, split by ROW demand. Not measured: the Middle East, South-East Asia, Africa, the rest of Latin America, Vietnam, Iran, Ukraine (their demand is the 'rest').")
+    COMP[y] = dict(jv=jv, u_al=u_al, al_d=al_d, al_p=al_p, al_l=al_l, bra=bra, u_ro=u_ro, rowcap=rowcap, can_l=can_l,
+                   jp=jp, eu=eu, krd=krd, kor=kor, fortune=fortune, can_d=can_d, can_p=can_p, col_d=col_d, col_l=col_l)
     notes = dict(
         distribution=("T226;M1;M2", f"Floor: 2019 liquid DT sales 'more than a million' units (T226) x 42.86 kVA mean in-service size (3.0 TVA / 70 million units, midpoints of M2, M1) = {dist_cap_us*1000:,.0f} MVA. Held for 2023-24 (no MVA for later expansions). Likely 20-40% low: ERMCO alone made >494,000 units/yr in 2024 (T342)."),
         padmount=("T226;M1;M2;M38;M39;T262", f"Stand-in: padmount demand x (US distribution capacity / US 2019 distribution demand {dist19*1000:,.0f} MVA) = x {dist_cap_us/dist19:.3f}; no row gives plant pad-mount output (Prolec Shreveport >1,500 units/yr, T309, is one line)."),
@@ -773,18 +796,97 @@ for y in YRS:
 # IEC at 50 Hz: Q29-Q34) from plants qualified to make them. The share of each region's assembly capacity at such
 # plants, from DOE's major makers and their plants, utilities' approved-supplier lists and the RUS lists: no trade.
 KRW = {2023: 1306.7637, 2024: 1363.4381}          # Fed G.5A annual means, as the rows use
+
+
+def dem_country(k, y):
+    """an allied country's demand by class, GVA: the region's demand shared out as its demand rules share it (a
+    published fleet where the country has one, else its share of the unpublished countries' generation; step-ups and
+    pad-mounts by its own generation added), scaled so the countries sum to the region's demand."""
+    def raw(k_, c):
+        if c in NETC:
+            meas, un, gm, gr, fs = NET["ALLY", c, y]
+            own = [f for f in fs if (f[0] not in ALLY_C) == (k_ == "EU") and (k_ == "EU" or f[0] == k_)]
+            g_un = gen(k_, y) - sum(gen(cty, y) for cty in {f[0] for f in own})
+            return sum(fleet_d(f, y) for f in own) + un * g_un / (gr - gm)
+        w, s_ = (max(gen(k_, y, t) - gen(k_, y - 1, t), 0.0) for t in ("wind", "solar"))
+        if c == "padmount":
+            return w + s_ * (1 - DSH[y])
+        gr_ = max(gen(k_, y) - gen(k_, y - 1), 0.0) + gen(k_, y - 1) * ret((gen(k_, 2024) / gen(k_, 2022)) ** 0.5 - 1)
+        return gr_ - DSH[y] * s_
+    out = {}
+    for c in ("distribution", "substation", "padmount", "gsu"):
+        tot = sum(raw(q, c) for q in ALLY_C)
+        out[c] = DEM[y]["ALLY"][c] * raw(k, c) / tot
+    out["reactor"] = out["substation"] * DEM[y]["ALLY"]["reactor"] / DEM[y]["ALLY"]["substation"]
+    return out
+
+
+# Listed plants serve their home buyers too. The allies are one region, so without this the model meets Korea's and
+# Taiwan's home demand from Japan's and the EU's unlisted plants and leaves the listed ones free for US buyers. In the
+# countries whose utilities buy at home under a rule (KEPCO: a Korean factory, R41, R44; Taipower's domestic policy,
+# R33, R34, R38; EU utilities, R1, R2, R4), each country's demand is met by its own plants in proportion to their
+# capacity, so its listed plants make the listed share of it (up to their capacity): that much of the allies'
+# qualified capacity is held for home and is not open to US buyers. Japan, Canada and Australia have no such rule (R25,
+# R81-R84, R88-R92): nothing held. The makers' own 2022 sales by destination (makers_destinations.csv) would hold
+# more (third markets too), but they are whole-company sales, not transformers' (O11, O147), and Korea's capacities
+# carry no year (P182-P185): tried on 2026-12-11 and not used (docs/grid-scope.md).
+RULE_HOME = ("South Korea", "Taiwan (China)", "EU")
+HOLD_IDS = "R1;R2;R4;R25;R33;R34;R38;R41;R44"
+HOLD = {}
+for y in YRS:
+    c_ = COMP[y]
+    u = c_["u_al"]
+    eu_l_ = ((v("K77") + v("K86")) * lpt_kva + v("K124") * mpt_mva) / 1000 / u
+    big = DEM[y]["ALLY"]["substation"] + DEM[y]["ALLY"]["gsu"]
+    sanil_ = 334000e6 / KRW[2024] / c_["jv"]["distribution"] / u / 1e3
+    jery_ = (262700e6 if y == 2024 else 183900e6) / KRW[y] / c_["jv"]["distribution"] / u / 1e3
+    krd_cap = c_["krd"] / u / 1000
+    # (capacity, listed capacity) by country, GVA: large units (split over the classes as the allies' capacity is),
+    # distribution (Korea's KOSIS output over utilisation; Sanil and Jeryong listed)
+    CAPK = {"South Korea": dict(large=(c_["kor"], c_["kor"]), distribution=(krd_cap, min(krd_cap, sanil_ + jery_))),
+            "Taiwan (China)": dict(large=(c_["fortune"], c_["fortune"])),
+            "EU": dict(large=(c_["eu"]["large"] / u / 1000, eu_l_))}
+    for c in CLS:
+        held, parts = 0.0, []
+        for k in RULE_HOME:
+            d = dem_country(k, y)[c]
+            if c in ("substation", "gsu", "reactor"):
+                ck, qk = CAPK[k]["large"]
+                ck, qk = ck * DEM[y]["ALLY"][c] / big, qk * DEM[y]["ALLY"][c] / big
+            elif c == "distribution" and "distribution" in CAPK[k]:
+                ck, qk = CAPK[k]["distribution"]
+            else:
+                continue
+            h = qk / ck * min(d, ck) if ck > 0 else 0.0
+            held += h
+            parts.append(f"{k} demand {d:,.1f} GVA, capacity {ck:,.1f}, listed {qk:,.1f}, held {h:,.1f}")
+        HOLD[c, y] = (held, held / CAP[y]["ALLY"][c] if CAP[y]["ALLY"][c] > 0 else 0.0,
+                      "held for home buyers under a rule (each country's demand met by its own plants in proportion to "
+                      "their capacity: listed share x min(demand, capacity)): " + "; ".join(parts) if parts else "")
 QLIST = "Q37;Q38;Q39;Q41;Q42;Q43;Q45;Q46;Q47;T512;T513;T514"
-QDIST = "Q12;Q17;Q22;Q24;Q25;Q26;Q27;Q35;Q50;Q51;Q55"
+QDIST = "Q12;Q17;Q22;Q24;Q25;Q26;Q27;Q35;Q50;Q51;Q55;C5;C23;C29"
 for y in YRS:
     c_ = COMP[y]
     jvd = c_["jv"]["distribution"]
     sanil = 334000e6 / KRW[2024] / jvd / c_["u_al"] / 1e3        # GVA of capacity: 2024 sales (Q141's note) for both years
     jeryong = (262700e6 if y == 2024 else 183900e6) / KRW[y] / jvd / c_["u_al"] / 1e3
-    q_al_d = (sanil + jeryong) / (c_["al_d"] + c_["al_p"])
+    q_al_d = (sanil + jeryong + c_["can_d"] + c_["can_p"]) / (c_["al_d"] + c_["al_p"])
     bra_cap = c_["bra"] / c_["u_ro"]
-    q_ro_l = bra_cap / c_["rowcap"]
+    col_dc, col_lc = c_["col_d"] / c_["u_ro"], c_["col_l"] / c_["u_ro"]
+    q_ro_l = (bra_cap + col_lc) / c_["rowcap"]
+    dp = CAP[y]["ROW"]["distribution"] + CAP[y]["ROW"]["padmount"]
+    q_ro_d = col_dc / dp
+    kor_l = sum(v(i) for i in ("P182", "P183", "P184", "P185"))       # Korea's four makers, all on US lists
+    fort_l = v("A250") / 1000                                         # Fortune (Taiwan), on US lists
+    eu_l = ((v("K77") + v("K86")) * lpt_kva + v("K124") * mpt_mva) / 1000 / c_["u_al"]   # listed EU plants with output
+    q_al_l = (kor_l + fort_l + eu_l + c_["can_l"]) / c_["al_l"]
+    q_al_l0, q_al_d0 = q_al_l, q_al_d
     for c in CLS:
         large = c in ("substation", "gsu", "reactor")
+        held, hq, htxt = HOLD[c, y]
+        q_al_l, q_al_d = max(0.0, q_al_l0 - hq), max(0.0, q_al_d0 - hq)
+        hold_txt = (f" Not open to US buyers, {htxt}; together {held:,.1f} GVA = {hq:.3f} of the capacity, taken off "
+                    f"{q_al_l0 if large else q_al_d0:.3f}.") if htxt else ""
         Q = {"US": (1.0, "derived", "Q29;Q30;Q32;Q33;Q34",
                     "US plants build to IEEE C57 at 60 Hz under DOE's efficiency rule (Q29, Q30, Q32); all of their capacity."),
              "MEX": (1.0, "derived", (QLIST + ";Q149") if large else QDIST,
@@ -801,35 +903,85 @@ for y in YRS:
                       "a lower bound.") if large else
                      ("No China-based plant among DOE's major makers' plants (JST, the one China-based major, serves the US from "
                       "Florida and Nogales, Q22) nor on the RUS lists, 2023 or 2024 (Q55). Minor makers' certified Chinese plants "
-                      "are not counted: DOE's certification database was not read. A stand-in.")),
-             "ALLY": ((1.0, "stand-in", QLIST + ";Q98;Q122;Q124;Q132;Q138",
-                       "Every part of the allies' large capacity has a maker with a plant on a US list: Korea (HICO Changwon, HD "
-                       "Hyundai Ulsan, Q39, Q42, Q47, T512; LS Electric's 525 kV unit for North America, Q132; Iljin's US "
-                       "contract, Q138; Korean makers qualified with 10 of 17 US buyers, Q98), Taiwan (Fortune, Q45, Q47), "
-                       "Japan (Mitsubishi Ako, T512) and the EU (Siemens Energy Weiz, Linz, Nuremberg; Hitachi Ludvika, "
-                       "Cordoba; SMIT Nijmegen; SGB Regensburg; Koncar Zagreb: Q42, Q43, Q45, Q47, T512-T514). No list gives "
-                       "capacity, so all of it: an upper bound.") if large else
-                      (q_al_d, "derived", "Q141;Q142;Q143;" + QDIST,
+                      "are not counted. DOE's certification database (read 2026-12-11, a current snapshot, not 2023-2024's) names brands, not plants: about 20 for US distribution units, one with a plant abroad named in its model numbers (Toshiba's India plant, 31 models of 10-75 kVA, C5) and none identifiably China-based (Wasion Americas, a Chinese group's US arm, plant not stated, C23, C29). A stand-in.")),
+             "ALLY": ((q_al_l, "derived", QLIST + ";Q98;Q122;Q124;Q132;Q138;P182;P183;P184;P185;A250;K77;K86;K124;" + HOLD_IDS,
+                       f"Capacity at allied plants on US lists, where a number is published: Korea's four makers {kor_l:,.0f} GVA "
+                       f"(P182-P185; HICO Changwon, HD Hyundai Ulsan on lists Q39, Q42, Q47, T512; LS Electric Q132; Iljin "
+                       f"Q138; Korean makers qualified with 10 of 17 US buyers, Q98), Fortune {fort_l:,.1f} GVA (A250; Q45, "
+                       f"Q47), and the listed EU plants with output: Siemens Energy Weiz 150 large units a year (K77, 2017) "
+                       f"and Linz 120 (K86, 2020) at the large-unit mean {lpt_kva:.1f} MVA, SGB Regensburg 300 medium units "
+                       f"(K124, 2022) at {mpt_mva:.1f} MVA, over utilisation {c_['u_al']:.3f} = {eu_l:,.1f} GVA; Canada's plants "
+                       f"{c_['can_l']:,.1f} GVA (built to US standards, Varennes ships to US buyers: E13, E15, E51, E35); together "
+                       f"{kor_l + fort_l + eu_l + c_['can_l']:,.1f} of the allies' large capacity {c_['al_l']:,.1f} GVA = {q_al_l:.3f}. A "
+                       f"lower bound: listed plants with no published output (Hitachi Energy Ludvika and Cordoba, SMIT "
+                       f"Nijmegen, Koncar Zagreb's large units, Siemens Energy Nuremberg, Mitsubishi Ako: Q42, Q43, Q45, "
+                       f"Q47, T512-T514) are not counted; until 2026-12-11 this was 1.0, the upper bound." + hold_txt) if large else
+                      (q_al_d, "derived", "Q141;Q142;Q143;" + QDIST + ";" + HOLD_IDS,
                        f"Korea's distribution makers selling to US buyers by their own reports: Sanil (sales KRW 334.0bn in 2024, "
                        f"65.7% to the US, Q141; also 2023) and Jeryong (KRW {262.7 if y == 2024 else 183.9:.1f}bn, in the US market, "
                        f"Q143), at Japan's distribution value per MVA ({jvd:,.0f} USD) over utilisation {c_['u_al']:.3f} = "
-                       f"{sanil + jeryong:,.1f} GVA, over the allies' distribution and pad-mount capacity "
+                       f"{sanil + jeryong:,.1f} GVA, and Canada's plants (Cam Tran, Pioneer Granby, as in the capacity rows: Q24, Q26, "
+                       f"Q52) {c_['can_d'] + c_['can_p']:,.2f} GVA, over the allies' distribution and pad-mount capacity "
                        f"{c_['al_d'] + c_['al_p']:,.1f} GVA = {q_al_d:.3f}. No EU or Japanese distribution plant is among DOE's "
                        f"majors' plants or on the RUS lists (Q24-Q27, Q50, Q51). Canada's plants (Hammond, Hitachi and ERMCO in "
-                       f"Quebec, Powersmiths, Cam Tran: Q24, Q26, Q52) are qualified but Canada's capacity is not in the allies' "
-                       f"(not measured): US-serving capacity is understated.")),
-             "ROW": ((q_ro_l, "derived", QLIST + ";Q48;" + ("N803" if y == 2023 else "N828"),
+                       f"Quebec, Powersmiths, Cam Tran: Q24, Q26, Q52) are qualified; only Cam Tran's and Pioneer Granby's output is "
+                       f"published, so US-serving capacity is understated. Taiwan's distribution plants are not counted: "
+                       f"Fortune's capacity (all in the large units) is not split by class (J9, J10: 30% of Taiwan's "
+                       f"distribution output, over 70% of its exports) and Allis gives units only (J37)." + hold_txt)),
+             "ROW": ((q_ro_l, "derived", QLIST + ";Q48;J85;J97;" + ("N803;J71" if y == 2023 else "N828;J73"),
                       f"Brazil's plants are the rest of the world's on US lists (TSEA Belo Horizonte, Siemens Energy Jundiai: "
                       f"Q42, Q43, Q46-Q48); Brazil's capacity {bra_cap:,.1f} GVA (IBGE output over utilisation, as in the "
-                      f"capacity rows) over the rest of the world's {c_['rowcap']:,.0f} GVA = {q_ro_l:.3f}: an upper bound for "
+                      f"capacity rows), and Colombia's power-transformer plants {col_lc:,.1f} GVA (DANE, as in the capacity "
+                      f"rows; Siemens Energy Tenjo builds to ANSI/IEEE and DOE's efficiency for the US and Canada, J85; "
+                      f"Hitachi Energy Dosquebradas's main export market is the US, J97), over the rest of the world's "
+                      f"{c_['rowcap']:,.0f} GVA = {q_ro_l:.3f}: an upper bound for "
                       f"Brazil (WEG's Brazilian plants are not on the lists). No Indian or Turkish plant on the lists read; "
                       f"Astor's backlog was 69-72% US by late 2026 (outside these years).") if large else
-                     (0.0, "stand-in", QDIST,
-                      "No plant in the rest of the world among DOE's major makers' plants; the RUS pad-mount list's Magnetron "
-                      "S.A.S. (Q51) may be Colombian, not confirmed. A stand-in."))}
+                     (q_ro_d, "derived", QDIST + ";J85;J95;J96;J99;L56;L70;L126;" + ("J62" if y == 2023 else "J65"),
+                      f"Colombia's distribution plants serve US buyers: on the RUS pad-mount list (Magnetron S.A.S., Q51) and in "
+                      f"US municipal bids (Magnetron L70, Rymel L126), Siemens Energy Tenjo to ANSI/IEEE and DOE's efficiency "
+                      f"(J85); Rymel and Magnetron export 60-70% (J96, J99). All of Colombia's distribution capacity "
+                      f"{col_dc:,.1f} GVA (DANE, as in the capacity rows) over the rest of the world's distribution and "
+                      f"pad-mount capacity {dp:,.1f} GVA = {q_ro_d:.3f}, an upper bound for Colombia. Brazil's plants are not "
+                      f"counted: no Brazilian distribution plant is on a list or in a bid read (WEG's pad-mounts for US buyers "
+                      f"come from Brazil, Mexico or the US, not stated which, L56), so Brazil's share of US imports (a check) "
+                      f"is not reachable: a lower bound. No plant in the rest of the world among DOE's major makers' plants; "
+                      f"DOE's certification database (2026 snapshot) names one plant here: Toshiba's in India, 31 small models "
+                      f"(10-75 kVA, C5) against 43,000 liquid-filled models certified; no capacity is published."))}
         for r in REG:
             val_, meth, ids, note = Q[r]
             add("qualify", f"qualified_share|{c}", r, y, float(val_), "fraction of capacity", "input", meth, ids, note)
+
+# ---------------------------------------------------------------- buyers' rules outside the US (input; grid.solve(home=True))
+# The allies' utilities under rules that let them turn away Chinese units: EU and UK utilities may reject a supply
+# tender over 50% from countries outside the WTO procurement agreement, which China has not joined, and must prefer
+# agreement-origin goods within 3% (R1, R2, R4, R8); TenneT's 2023 framework went to four makers, none China-based
+# (R15-R21); KEPCO registers only makers with a Korean factory and its tenders draw Korean bidders only (R41, R44).
+# Japan (R25), Canada (R81-R84) and Australia (R88-R92) have no such rule. The EU and UK rule covers every country
+# outside the agreement and the EU's trade deals, so China and the rest of the world are capped together. The allies' distribution and substation
+# demand is their utilities' (published fleets, and the unpublished countries' share by generation), so the share
+# open to China is the demand of utilities in Japan, Canada and Australia: their part of the unpublished demand, by
+# generation (none of the three has a published fleet). Step-up and pad-mount units are generators' purchases,
+# mostly outside these rules: not capped. A stand-in: covered buyers are taken to use the discretion the rules give.
+HOME_IDS = "R1;R2;R4;R6;R8;R12;R15;R16;R17;R20;R21;R25;R41;R42;R44;R81;R82;R83;R84;R88;R89;R92"
+OPEN_C = ("Japan", "Canada", "Australia")
+for y in YRS:
+    for c in ("distribution", "substation", "reactor"):
+        meas, un, gm, gr, fs = NET["ALLY", "substation" if c == "reactor" else c, y]
+        assert not set(OPEN_C) & {f[0] for f in fs}, "an open country has a published fleet: count it as measured"
+        gw_open = sum(gen(cty, y) for cty in OPEN_C)
+        open_mva = un * gw_open / (gr - gm)
+        sh = open_mva / (meas + un)
+        add("home", f"import_cap|{c}|CHN+ROW", "ALLY", y, sh, "share of demand", "input", "stand-in",
+            HOME_IDS + ";" + gids("ALLY", y),
+            f"Allies' {'substation (reactors with it)' if c == 'reactor' else c} demand {(meas + un) / 1000:,.1f} GVA: published "
+            f"fleets {meas / 1000:,.1f} GVA (" + ", ".join(sorted({f[0] for f in fs})) + f", all under a rule) and the unpublished "
+            f"countries' {un / 1000:,.1f} GVA, of which Japan, Canada and Australia's share by generation ({gw_open:,.0f} of "
+            f"{gr - gm:,.0f} GW, Ember) = {open_mva / 1000:,.1f} GVA, open to China and the rest of the world together: {sh:.3f} "
+            f"of demand. The rest is EU and UK utilities (R1, R2, R4: may reject tenders over 50% from countries outside "
+            f"the procurement agreement and the EU's trade deals, China R8, Turkey, India and Brazil among them; TenneT's "
+            f"framework four European and US makers, none China-based, R15-R21) and KEPCO (a Korean factory needed, "
+            f"Korean bidders only: R41, R44, trade press). Mexico (EU-Mexico agreement) and the US are not capped.")
 
 # ---------------------------------------------------------------- tariff (input)
 d24 = (366 - 270) / 366  # Sep 27 - Dec 31 2024
@@ -990,6 +1142,12 @@ TMAP = {"850421": {2023: dict(WORLD=("T7", "T8"), MEX=("T9", "T10"), ALLY=[("T11
                    2024: dict(WORLD=("T87", "T88"), MEX=("T89", "T90"), ALLY=[("T91", "T92"), ("T95", "T96"), ("T97", "T98"), ("T101", "T102")], ROW=[("T93", "T94")], CHN=("T99", "T100"))},
         "850434": {2023: dict(WORLD=("T129", "T130"), MEX=("T131", "T132"), ALLY=[("T133", "T134"), ("T135", "T136"), ("T137", "T138"), ("T139", "T140")], CHN=("T141", "T142")),
                    2024: dict(WORLD=("T143", "T144"), MEX=("T145", "T146"), ALLY=[("T147", "T148"), ("T149", "T150"), ("T153", "T154")], CHN=("T151", "T152"))}}
+VSUM = {}                                        # US imports by origin region, from every partner (V rows)
+for i, r in rows[rows.index.str.match(r"^V\d+$")].iterrows():
+    hs = next(k for t, k in {"<=650 kVA": "850421", "650-10,000": "850422", ">10,000": "850423", "dry, >500": "850434"}.items() if t in r.route)
+    k = (hs, int(r.year), r.region)
+    a = VSUM.get(k, (0.0, ""))
+    VSUM[k] = (a[0] + float(r.value_std), (a[1] + ";" if a[1] else "") + i)
 cls_of = {"850421": "distribution (<=650 kVA liquid)", "850422": "650-10,000 kVA liquid (padmount, large DT, small power)", "850423": ">10 MVA liquid (substation, gsu)", "850434": "dry >500 kVA"}
 for hs, yd in TMAP.items():
     for y, d in yd.items():
@@ -997,8 +1155,14 @@ for hs, yd in TMAP.items():
             ids = ids if isinstance(ids, list) else [ids]
             usd = sum(v(a) for a, b in ids); un = sum(v(b) for a, b in ids)
             idstr = ";".join(a + ";" + b for a, b in ids)
-            tr(f"import_usd|{hs}|{reg}->US", reg, y, usd, "USD", idstr, cls_of[hs] + ("; ALLY = listed partners only (Korea, Canada, Taiwan, Austria, Netherlands, Germany, Switzerland as shown)" if reg == "ALLY" else ""))
-            tr(f"import_units|{hs}|{reg}->US", reg, y, un, "units", idstr, cls_of[hs] + ("; quantities partly estimated (isQtyEstimated)" if hs == "850422" else ""))
+            if reg in ("WORLD", "MEX"):                        # same totals as before; the region checks now count every partner
+                assert abs(usd - VSUM[hs, y, reg][0]) < 1, (hs, y, reg)
+            vs = VSUM[hs, y, reg]
+            tr(f"import_usd|{hs}|{reg}->US", reg, y, vs[0], "USD", vs[1], cls_of[hs] + (
+                "; every partner: the EU, Japan, Korea, Canada, Australia, the UK, Taiwan, Switzerland and Norway" if reg == "ALLY" else
+                "; every partner not in MEX, ALLY or CHN" if reg == "ROW" else "; China and Hong Kong" if reg == "CHN" else ""))
+            tr(f"import_units|{hs}|{reg}->US", reg, y, un, "units", idstr, cls_of[hs] + ("; quantities partly estimated (isQtyEstimated)" if hs == "850422" else "")
+               + ("; units from the listed partners only (the T rows), not every partner" if reg in ("ALLY", "ROW") else ""))
 for y, ids in [(2023, dict(WORLD="T158", CHN="T159", MEX="T160", ALLY="T161;T162")), (2024, dict(WORLD="T163", CHN="T164", MEX="T165", ALLY="T166;T167"))]:
     for reg, i in ids.items():
         tr(f"import_usd|850450|{reg}->US", reg, y, sum(v(x) for x in i.split(";")), "USD", i, "Inductors incl. reactors; dominated by small electronic inductors: not a shunt-reactor flow.")
@@ -1062,9 +1226,38 @@ LT = [
     ("lead_time", "order_to_delivery_mo|bushings", "US", 2021, 5, "months", "check", "direct", "H109;D146;T377", "Up to 5; up to 2 yr in 2026 (T377)."),
     ("lead_time", "shipping_mo|lpt", "WORLD", 2023, 6, "months", "input", "direct", "T420;T188", "Up to 6 months international shipping (T420); last 5-10 miles 1-3 months (T188). Transit for imports."),
     ("lead_time", "manufacture_wk|lpt", "US", 2021, 14, "weeks", "input", "derived", "T185", "12-16 weeks if materials available, midpoint."),
+    ("lead_time", "order_to_delivery_mo|lpt_us_made", "US", 2023, v("L1"), "months", "check", "direct", "L1", "US producers' lead times averaged three years in 2023 (USITC); against importers' 1.5 years (L2): US plants were the more booked."),
+    ("lead_time", "order_to_delivery_mo|lpt_imported", "US", 2023, v("L2"), "months", "check", "direct", "L2", "US importers' lead times averaged 1.5 years in 2023 (USITC), Korea and other sources together."),
+    ("lead_time", "order_to_delivery_wk|padmount3_us_made", "US", 2024, v("L94"), "weeks", "check", "direct", "L94;L57;L58;L64", "Fayetteville PWC bid, March 2024, 750 kVA: Sunbelt (Temple TX) 52-54 weeks; Howard 52-72 weeks and ERMCO 12-16 months in 2023 bids (L57, L58, L64)."),
+    ("lead_time", "order_to_delivery_wk|padmount3_chn", "US", 2024, v("L92"), "weeks", "check", "direct", "L92", "Same bid: Eaglerise (China) 18-20 weeks, 16% below Sunbelt's price; Korean makers 36-40 weeks (L96, L100). China's units are not US-qualified in the model (Q rows); this bid shows some reached US buyers."),
 ]
 for r in LT:
     add(*r)
+
+# ---------------------------------------------------------------- order queue (input; grid.solve(queue=True))
+# Orders owed at the start of 2023: a year of 2022's demand times the wait 2022's lead time added to 2019's (the
+# queue that wait implies, Little's law). 2022's and 2019's lead times are the check rows above; 2023-2024's stay checks.
+LTD = {(r[1], r[3]): r[4] for r in LT}
+ex_d = (LTD["order_to_delivery_mo|distribution", 2022] - LTD["order_to_delivery_mo|distribution", 2019]) / 12
+ex_l = (LTD["order_to_delivery_mo|lpt", 2022] - LTD["order_to_delivery_mo|lpt", 2019]) / 12
+d22 = dict(distribution=dist[2023] / g_dist, padmount=pad, substation=(lpt_sub19 + mpt19) * g_pow ** 3,
+           gsu=gsu19 * g_gsu ** 3, reactor=mvar_per_mva * lpt_sub19 * g_pow ** 3)
+QD = "T425;T429;T418;T391;T430;T426;T392;T394;T419"
+QL = "T209;T186;T187;T393"
+for c, ex, meth, ids, why in (
+        ("distribution", ex_d, "derived", QD + ";M38;M39;T262",
+         f"2022 demand {d22['distribution']:,.1f} GVA (2023's / {g_dist:.4f}) x (12 - 2.5 months)/12 = {ex_d:.3f} yr"),
+        ("padmount", ex_d, "stand-in", QD + ";M42;M61",
+         f"No 2022 pad-mount lead time; distribution's wait ({ex_d:.3f} yr) x {d22['padmount']:,.1f} GVA (the class's demand rule)"),
+        ("substation", ex_l, "derived", QL + ";T245;T66;T173;T232;T261",
+         f"2022 demand {d22['substation']:,.1f} GVA (the demand rule at 2022) x (24 - 12 months)/12 = {ex_l:.3f} yr; 24 is a lower bound (>2 yr, T393). Agrees with 'extended by a full year' (orders B338)"),
+        ("gsu", ex_l, "derived", QL + ";T245;T268",
+         f"2022 demand {d22['gsu']:,.1f} GVA (the demand rule at 2022) x (24 - 12 months)/12 = {ex_l:.3f} yr (large power's lead times)"),
+        ("reactor", ex_l, "stand-in", QL + ";M228;M229;M230",
+         f"No reactor lead time; large power's wait ({ex_l:.3f} yr) x 2022 demand {d22['reactor']:,.1f} GVAr")):
+    u = "mvar" if c == "reactor" else "mva"
+    add("queue", f"queue_{u}|{c}", "US", 2023, d22[c] * ex * 1000, "MVAr" if c == "reactor" else "MVA", "input", meth, ids,
+        "Orders owed at the start of 2023: " + why + ".")
 
 df = pd.DataFrame(A)
 df.to_csv(OUT + "anchors.csv", index=False, quoting=csv.QUOTE_MINIMAL)

@@ -132,8 +132,14 @@ def load(path=None):
                                                            else (float(r.value) - recipe[c]["core"] * D111) / 1e3)
     curve = {key: [(b[k]["share"], b[k]["cost"]) for k in sorted(b)] for key, b in curve.items()}
     qualify = {(r.key.split("|")[1], r.region, int(r.year)): float(r.value) for r in a[a.group == "qualify"].itertuples()}
+    queue = {(r.key.split("|")[1], r.region): float(r.value) / 1e3 for r in a[a.group == "queue"].itertuples()
+             if int(r.year) == YEARS[0]}             # orders owed at the start of the first year, GVA
+    home = {}                                    # buyers' rules: (class, exporter, importer, year) -> share of demand
+    for r in a[a.group == "home"].itertuples():
+        _, c, x = r.key.split("|")              # exporters joined by '+' are capped together
+        home[c, tuple(x.split("+")) if "+" in x else x, r.region, int(r.year)] = float(r.value)
     return dict(recipe=recipe, amorphous=am, capacity=cap, cost=cost, demand=demand, tariffs=tariffs(a),
-                freight=freight(a), curve=curve, qualify=qualify)
+                freight=freight(a), curve=curve, qualify=qualify, queue=queue, home=home)
 
 
 TARIFF_GOODS = {"goes": [('esteel', 'goes')], "cores": [('core', 'stacked'), ('core', 'wound')],
@@ -229,7 +235,7 @@ def cost_key(p):
     return f"assembly_{cls(p[-1])}"
 
 
-def network(inputs, years=None, texas=None, curves=False, qualify=False):
+def network(inputs, years=None, texas=None, curves=False, qualify=False, queue=False, home=False):
     """(net, params, build options) for network.build(), from inputs (load()'s).
 
     texas: {(class, year): Texas's share of US demand} (or None): US demand split into parts 'TX' and 'rest_US'
@@ -240,7 +246,14 @@ def network(inputs, years=None, texas=None, curves=False, qualify=False):
       sum, and network.build()'s cost_curve adds each step's cost over it. Off by default (one cost per region).
     qualify: US demand is for US-standard units, made only in the qualified share of each region's capacity
       (inputs["qualify"]); the qualified share makes them or IEC units in one pool, the rest IEC units only. With
-      curves, a class's routes in a region share its steps. Off by default (any plant serves any buyer)."""
+      curves, a class's routes in a region share its steps. Off by default (any plant serves any buyer).
+    queue: an order queue (network.build()'s params["backlog"]): demand unmet in a year is still owed the next, at the
+      shortage penalty for each year it waits, starting from the queue owed at the start of the first year
+      (inputs["queue"], the anchors' queue rows: a year's demand times 2022's lead time over 2019's). Off by default
+      (unmet demand is lost).
+    home: buyers' rules outside the US (network.build()'s import_cap): a region's imports of a class from an exporter
+      at most the share of its demand its rules leave open to that exporter (inputs["home"], the anchors' home rows).
+      Off by default (every buyer imports from anywhere at cost)."""
     Y = list(years or YEARS)
     net = sets(inputs, qualify)
     qs = inputs.get("qualify", {})
@@ -296,6 +309,9 @@ def network(inputs, years=None, texas=None, curves=False, qualify=False):
                   no_transship=True,              # rules of origin: no relaying China's goods via Mexico
                   short_last=qualify)             # unmet demand in 2024 too (nothing is built); with qualify only, so
                                                   # the default backcast is as it was
+    if queue:                                     # orders owed at the start: the US's, by class
+        params["backlog"] = {"initial": {(c + (US_STD if qualify else ''), r): v
+                                         for (c, r), v in inputs.get("queue", {}).items()}}
     bkw = dict(pools=pools, tariffs={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs["tariffs"].items()},
                freight={k: {y: v for y, v in t.items() if y in Y} for k, t in inputs.get("freight", {}).items()})
     if qualify:                                  # US-standard units pay their class's tariffs and freight
@@ -304,6 +320,12 @@ def network(inputs, years=None, texas=None, curves=False, qualify=False):
                            if s == 'transformer' and g in CLASSES})
     if curve_terms:
         bkw["cost_curve"] = curve_terms
+    if home:                                      # buyers' rules: imports from an exporter <= a share of demand
+        cap_ = {}
+        for (c, x, r, y), v in inputs.get("home", {}).items():
+            if y in Y:
+                cap_.setdefault(('transformer', c + (US_STD if qualify and r == 'US' else ''), x, r), {})[y] = v
+        bkw["import_cap"] = cap_
     if texas:
         bkw["demand_parts"] = {(('transformer', c + (US_STD if qualify else '')), 'US', y):
                                {'TX': {"share": s}, 'rest_US': {"share": 1.0 - s}}
@@ -311,18 +333,23 @@ def network(inputs, years=None, texas=None, curves=False, qualify=False):
     return net, params, bkw
 
 
-def solve(inputs=None, years=None, texas=None, env=None, curves=False, qualify=False, **changes):
+def solve(inputs=None, years=None, texas=None, env=None, curves=False, qualify=False, queue=False, home=False,
+          **changes):
     """Solve the network as an LP (capacity as given in every year: nothing is built), returning dict(status, obj,
     output {(stage, good, region, year): units}, flows {(stage, good, from, to, year): units}, price {(good, region,
     year): the balance's dual}, unmet {(good name, region, year): units}, parts (demand_parts' served, by part),
     demand (the inputs')).
-    curves, qualify: network()'s (supply curves, US-standard units; off by default). With qualify, output, flows and
+    curves, qualify, queue, home: network()'s (supply curves, US-standard units, the order queue, buyers' rules
+      outside the US; off by default). With
+      queue, unmet is the queue at each year's end (still owed), out["queue_start"] the queue owed at the start, and
+      out["delivered"] {(class, region, year): units} what was delivered. With qualify, output, flows and
       unmet are summed over each class's goods and the US price of a class is its US-standard good's; the unsummed
       output and flows are in "by_standard".
     changes: build() options over network()'s (tariffs=, extra_demand=, ...)."""
     import gurobipy as gp
     inputs = inputs or load()
-    net, params, bkw = network(inputs, years=years, texas=texas, curves=curves, qualify=qualify)
+    net, params, bkw = network(inputs, years=years, texas=texas, curves=curves, qualify=qualify, queue=queue,
+                               home=home)
     bkw.update(changes)
     m = gp.Model('grid', env=env) if env is not None else gp.Model('grid')
     m.Params.OutputFlag = 0
@@ -344,6 +371,8 @@ def solve(inputs=None, years=None, texas=None, env=None, curves=False, qualify=F
     out["price"] = {k: c.Pi for k, c in h["bal_all"].items()}
     out["unmet"] = {k: v.X for k, v in h["short"].items() if v.X > 1e-9}
     out["demand"] = dict(inputs["demand"])
+    if queue:
+        out["queue_start"] = {(cls(g), r): v for (g, r), v in params["backlog"]["initial"].items()}
     if qualify:
         out["by_standard"] = dict(output=dict(out["output"]), flows=dict(out["flows"]))
         for part in ("output", "flows", "unmet"):
@@ -355,6 +384,14 @@ def solve(inputs=None, years=None, texas=None, env=None, curves=False, qualify=F
         for ((s, g), r, y), pi in list(out["price"].items()):
             if s == 'transformer' and g.endswith(US_STD) and r == 'US':
                 out["price"][(s, cls(g)), r, y] = pi
+    if queue:                                     # delivered = new orders + owed at the start - owed at the end
+        Ys = sorted(net["years"])
+        out["delivered"] = {}
+        for (c, r, y), d in inputs["demand"].items():
+            if y in Ys:
+                before = (out["queue_start"].get((c, r), 0.0) if y == Ys[0]
+                          else out["unmet"].get((c, r, Ys[Ys.index(y) - 1]), 0.0))
+                out["delivered"][c, r, y] = d + before - out["unmet"].get((c, r, y), 0.0)
     return out
 
 
@@ -401,7 +438,8 @@ def check(out, path=None):
                 o = obs.get((f"import_usd|{hs}|{x}->US", x, ys), float("nan"))
                 add(f"  share from {x}", y, model[x] / mt if mt else float("nan"), o / tot, "share of HS imports")
         for cs, key in ((('distribution',), "import_share|distribution"), (('substation', 'gsu'), "import_share|lpt")):
-            dem = sum(out["demand"][c, 'US', y] for c in cs)
+            use = out.get("delivered", out["demand"])   # with the queue, US use is what was delivered
+            dem = sum(use[c, 'US', y] for c in cs)
             imp = sum(F.get(('transformer', c, x, 'US', y), 0.0) for c in cs for x in REGIONS if x != 'US')
             add(f"US import share, {'+'.join(cs)}", y, imp / dem if dem else float("nan"),
                 obs.get((key, "US", ys), float("nan")), "share of US use",
@@ -410,4 +448,14 @@ def check(out, path=None):
         add("US demand unmet", y, un, float("nan"), "GVA",
             f"observed lead times: distribution {obs.get(('order_to_delivery_mo|distribution', 'US', ys))} months, "
             f"large power {obs.get(('order_to_delivery_mo|lpt', 'US', ys))} months (2019: 2.5 and 12)")
+        if "delivered" in out:                    # queue=True: the wait the queue implies (Little's law), against
+            D = out["delivered"]                  # the lead times quoted; 2019's lead time is the time to make
+            for cs, key in ((('distribution',), "distribution"), (('padmount',), "distribution"),
+                            (('substation', 'gsu'), "lpt")):
+                q = sum(out["unmet"].get((c, 'US', y), 0.0) for c in cs)
+                d = sum(D.get((c, 'US', y), 0.0) for c in cs)
+                base = obs.get((f"order_to_delivery_mo|{key}", "US", "2019"), float("nan"))
+                add(f"US order to delivery, {'+'.join(cs)}", y, base + 12 * q / d if d else float("nan"),
+                    obs.get((f"order_to_delivery_mo|{key}", "US", ys), float("nan")), "months",
+                    f"model: 2019's {base} months + 12 x queue at year end / delivered; observed: {key}'s")
     return pd.DataFrame(rows)
