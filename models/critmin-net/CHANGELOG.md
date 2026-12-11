@@ -3,6 +3,24 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
+## Unreleased (0.19.0)
+
+The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
+yards' holding share itself, and the cobalt option is off.
+
+- **The stockpile's holding cost has a basis** (`STOCKPILE["hold_share"]`, was a 10% placeholder). By default it is
+  the capital tied up in the stock: `STOCK_CAPITAL_RATE`, 8% real (the horizon's discount and annuity rate), in an
+  undiscounted run, and nothing in a discounted one, where a good made a year early already costs (1 + rate) times
+  as much. Physical storage stays `hold_unit`; the README cites the LME's US warehouse rent caps for 2026/27 (notice
+  25/187: 60 US cents per tonne a day for cobalt, 59 for nickel, about 0.22 USD per kg a year) for refined metal.
+  The toy test's holding cost is now 8% of the good's value; a new test checks that a discounted stock bridges the
+  cut at no holding share.
+- **The DRC's cobalt from its copper** (`horizon.KNOBS["co_from_cu"]`, off): its cobalt mining, mines and expansions
+  together, at most its 2024 output (USGS, 220 kt) times an index of its copper output (`True`: held at 2024).
+  Finding: it does not bind with copper held, with or without the export quota: the horizon asks the DRC for at most
+  183 kt (2030) without the quota and 96.6 kt with it. A solver test checks both the unchanged plan and a binding
+  case (copper at 60% from 2026). No DRC copper path is frozen; the index is the user's.
+
 ## 0.18.0 (2026-12-05)
 
 The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:
