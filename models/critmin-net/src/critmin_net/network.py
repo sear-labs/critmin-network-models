@@ -108,10 +108,12 @@ STOCKPILE = dict(
     from_year=None,                               # 0.13.0: no stock held before this year (None: from the first)
     hold_unit={},                                 # 0.15.0: {stage: cost per unit held a year}, on top of hold_share
                                                   # (goods whose value is nil, such as retired packs, still cost to
-                                                  # store); none by default. Storage in a metal warehouse: the LME's
-                                                  # US rent caps for 2026/27 are 60 US cents per tonne a day for
-                                                  # cobalt and 59 for nickel (notice 25/187, 13 Oct 2025), about
-                                                  # 0.22 USD per kg a year, 1% or less of either metal's value
+                                                  # store); none by default. Unreleased: a key may also be
+                                                  # (stage, good), for that good alone, ahead of its stage's. Storage in a metal
+                                                  # warehouse: the LME's US rent caps for 2026/27 are 60 US cents
+                                                  # per tonne a day for cobalt and 59 for nickel (notice 25/187,
+                                                  # 13 Oct 2025), about 0.22 USD per kg a year, 1% or less of
+                                                  # either metal's value
     end_at_least_start=True)                      # no stock drawn in the horizon's last year, and each good ends at
                                                   # least where it started. Otherwise the end reads as a free
                                                   # drawdown, and stock stands in for capacity the last year lacks
@@ -265,7 +267,7 @@ def by_year(v, y):
 
 def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, losses=None, reserves=None, life=None,
           lead=None, route_share=None, extra_demand=None, base=None, quad_cost=None, cost_curve=None,
-          demand_curve=None, tariffs=None, pools=None):
+          demand_curve=None, tariffs=None, pools=None, group_limits=None, ramp=None):
     """Add the network to model m; returns (objective expression, handles).
 
     fix_int: integer solution from a previous solve; fixes the integers so the LP gives duals.
@@ -297,6 +299,11 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     tariffs: {(stage, exporter, importer) or (stage, good, exporter, importer): rate or {year: rate}}, ad valorem
       on the traded good's embedded value (a good's own key over its stage's).
       None adds nothing.
+    group_limits (unreleased): [(nodes, {year: ceiling})], a ceiling on the nodes' summed output that year (pooled
+      nodes too, whose own capacity does not bind). None adds nothing.
+    ramp (unreleased): [(nodes, {year: rise})], the nodes' summed output may grow by at most `rise` over the year
+      before: a build-up time for something that needs no plant of its own (a recipe change, say), as a build rate
+      would limit plants. Not in the first year. None adds nothing.
     pools: [{node: coef}], capacity shared by nodes of one region (routes to one good, or chemistries on one line):
       sum coef x output <= sum coef x capacity, in place of each node's own limit. coef puts the nodes' units on one
       basis (1 for nodes making the same good). A cost curve's nodes may include ("buy", good, region) for a base
@@ -604,6 +611,19 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     for (s, r), by_y in limits.items():            # output ceiling on one stage in one region
         for y, lim in by_y.items():
             m.addConstr(quicksum(prod[n, y] for n in N[s] if n[-1] == r) <= lim)
+    for nodes, by_y in group_limits or ():         # output ceiling on a set of nodes
+        for y, lim in by_y.items():
+            q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
+            if q.size():
+                m.addConstr(q <= float(lim))
+    for nodes, by_y in ramp or ():                 # yearly rise in a set of nodes' output
+        for y, rise in by_y.items():
+            if y == min(Y) or y not in Y:
+                continue
+            q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
+            q0 = quicksum(prod[n, y - 1] for n in nodes if (n, y - 1) in prod)
+            if q.size():
+                m.addConstr(q - q0 <= float(rise))
     if sp is not None:                             # the stockpile: no free drawdown at the end; optional ceilings
         if sp["end_at_least_start"]:
             for (st, g, r, y), v in stock.items():
@@ -694,8 +714,9 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     hold_cost = (quicksum((sp["hold_share"] * embedded(st, g, y) * w(y)) * v for (st, g, r, y), v in stock.items())
                  if stock else 0)
     if stock and sp["hold_unit"]:                  # a cost per unit held, whatever the good's value
-        hold_cost = hold_cost + quicksum(sp["hold_unit"][st] * w(y) * v for (st, g, r, y), v in stock.items()
-                                         if sp["hold_unit"].get(st))
+        hu = sp["hold_unit"]
+        hold_cost = hold_cost + quicksum(hu.get((st, g), hu.get(st, 0.0)) * w(y) * v for (st, g, r, y), v in stock.items()
+                                         if hu.get((st, g), hu.get(st)))
     obj = quicksum(region_cost.values()) + short_cost + hold_cost
     for nodes, y, gamma in quad_cost or ():
         q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
@@ -909,7 +930,7 @@ NET_BY_ITEM = ("mineral_of", "base", "history", "life", "reserves", "route_caps"
                "short_gwh", "credit")          # keyed by a good, process or node: union, a shared key must agree
 NET_BY_STAGE = ("max_cap", "init_capacity", "scrap")   # keyed by a stage: the same in every network with the stage
 NET_STAGE_SETS = ("short_stages", "value_alone", "no_trade")
-OPTS_LISTS = ("cost_curve", "quad_cost", "pools")
+OPTS_LISTS = ("cost_curve", "quad_cost", "pools", "group_limits", "ramp")
 OPTS_BY_ITEM = ("route_share", "demand_curve", "base", "life", "reserves")
 
 
