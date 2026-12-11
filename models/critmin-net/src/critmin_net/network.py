@@ -94,18 +94,29 @@ SHIP_VALUE_SHARE = 0.02                           # assumption: trade costs 2% o
 # Stock of a good is carried from year to year in a region; what is drawn down supplies that year's balance
 # like production, and what is built up leaves it like demand. It is not production, so under rules of origin
 # (no_transship) stock is not re-exported: a reserve serves the region that holds it.
+STOCK_CAPITAL_RATE = 0.08                         # 0.19.0: the stock's capital cost a year where the run is not
+                                                  # discounted: real, the rate the battery horizon discounts and
+                                                  # annualises capital at (horizon.RATE, KNOBS discount)
 STOCKPILE = dict(
     regions=['US'],                               # who holds stock: a US strategic reserve; 'all' for any region
     stages=None,                                  # whose outputs can be stocked: None, every stage of the network
-    hold_share=0.10,                              # PLACEHOLDER, no source yet: holding cost a year, as a share of
-                                                  # the good's value (China's embedded cost, the trade-cost basis)
+    hold_share=None,                              # 0.19.0: holding cost a year, as a share of the good's value
+                                                  # (China's embedded cost, the trade-cost basis). None: the cost
+                                                  # of the capital tied up, which only an undiscounted run lacks
+                                                  # (STOCK_CAPITAL_RATE); a discounted run already charges it, as
+                                                  # a good made a year early costs (1 + rate) times as much there
     initial={},                                   # {(stage, good, region): stock at the start}; none by default
     max={},                                       # {(stage, region): ceiling on that stage's stock, every good
                                                   # summed, each year}; none by default
     from_year=None,                               # 0.13.0: no stock held before this year (None: from the first)
     hold_unit={},                                 # 0.15.0: {stage: cost per unit held a year}, on top of hold_share
                                                   # (goods whose value is nil, such as retired packs, still cost to
-                                                  # store); none by default
+                                                  # store); none by default. Unreleased: a key may also be
+                                                  # (stage, good), for that good alone, ahead of its stage's. Storage in a metal
+                                                  # warehouse: the LME's US rent caps for 2026/27 are 60 US cents
+                                                  # per tonne a day for cobalt and 59 for nickel (notice 25/187,
+                                                  # 13 Oct 2025), about 0.22 USD per kg a year, 1% or less of
+                                                  # either metal's value
     end_at_least_start=True)                      # no stock drawn in the horizon's last year, and each good ends at
                                                   # least where it started. Otherwise the end reads as a free
                                                   # drawdown, and stock stands in for capacity the last year lacks
@@ -259,7 +270,8 @@ def by_year(v, y):
 
 def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, losses=None, reserves=None, life=None,
           lead=None, route_share=None, extra_demand=None, base=None, quad_cost=None, cost_curve=None,
-          demand_curve=None, tariffs=None, pools=None, demand_parts=None, freight=None, import_cap=None):
+          demand_curve=None, tariffs=None, pools=None, demand_parts=None, freight=None, import_cap=None,
+          group_limits=None, ramp=None):
     """Add the network to model m; returns (objective expression, handles).
 
     fix_int: integer solution from a previous solve; fixes the integers so the LP gives duals.
@@ -303,6 +315,11 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
       cost on that arc as a share of the traded good's embedded value, in place of params' ship_value_share there (a
       good's own key over its stage's; a year without a share keeps ship_value_share). None: ship_value_share on
       every arc, as before.
+    group_limits (unreleased): [(nodes, {year: ceiling})], a ceiling on the nodes' summed output that year (pooled
+      nodes too, whose own capacity does not bind). None adds nothing.
+    ramp (unreleased): [(nodes, {year: rise})], the nodes' summed output may grow by at most `rise` over the year
+      before: a build-up time for something that needs no plant of its own (a recipe change, say), as a build rate
+      would limit plants. Not in the first year. None adds nothing.
     pools: [{node: coef}], capacity shared by nodes of one region (routes to one good, or chemistries on one line):
       sum coef x output <= sum coef x capacity, in place of each node's own limit. coef puts the nodes' units on one
       basis (1 for nodes making the same good). A cost curve's nodes may include ("buy", good, region) for a base
@@ -467,6 +484,8 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
         sp_r = R if sp["regions"] == 'all' else list(sp["regions"])
         if not set(sp_r) <= set(R):
             raise ValueError(f"stockpile: regions {sorted(set(sp_r) - set(R))} are not in the model ({R})")
+        if sp["hold_share"] is None:               # the capital cost, unless discounting already charges it
+            sp["hold_share"] = 0.0 if disc else STOCK_CAPITAL_RATE
         stock = {(st, g, r, y): (m.addVar(ub=0.0) if sp["from_year"] is not None and y < sp["from_year"] else m.addVar())
                  for st in sp["stages"] for g in OUTT[st] for r in sp_r for y in Y}
     m.update()
@@ -659,6 +678,19 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     for (s, r), by_y in limits.items():            # output ceiling on one stage in one region
         for y, lim in by_y.items():
             m.addConstr(quicksum(prod[n, y] for n in N[s] if n[-1] == r) <= lim)
+    for nodes, by_y in group_limits or ():         # output ceiling on a set of nodes
+        for y, lim in by_y.items():
+            q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
+            if q.size():
+                m.addConstr(q <= float(lim))
+    for nodes, by_y in ramp or ():                 # yearly rise in a set of nodes' output
+        for y, rise in by_y.items():
+            if y == min(Y) or y not in Y:
+                continue
+            q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
+            q0 = quicksum(prod[n, y - 1] for n in nodes if (n, y - 1) in prod)
+            if q.size():
+                m.addConstr(q - q0 <= float(rise))
     if sp is not None:                             # the stockpile: no free drawdown at the end; optional ceilings
         if sp["end_at_least_start"]:
             for (st, g, r, y), v in stock.items():
@@ -764,8 +796,9 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     hold_cost = (quicksum((sp["hold_share"] * embedded(st, g, y) * w(y)) * v for (st, g, r, y), v in stock.items())
                  if stock else 0)
     if stock and sp["hold_unit"]:                  # a cost per unit held, whatever the good's value
-        hold_cost = hold_cost + quicksum(sp["hold_unit"][st] * w(y) * v for (st, g, r, y), v in stock.items()
-                                         if sp["hold_unit"].get(st))
+        hu = sp["hold_unit"]
+        hold_cost = hold_cost + quicksum(hu.get((st, g), hu.get(st, 0.0)) * w(y) * v for (st, g, r, y), v in stock.items()
+                                         if hu.get((st, g), hu.get(st)))
     obj = quicksum(region_cost.values()) + short_cost + hold_cost
     for nodes, y, gamma in quad_cost or ():
         q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
@@ -1016,7 +1049,7 @@ NET_BY_ITEM = ("mineral_of", "base", "history", "life", "reserves", "route_caps"
                "short_gwh", "credit")          # keyed by a good, process or node: union, a shared key must agree
 NET_BY_STAGE = ("max_cap", "init_capacity", "scrap")   # keyed by a stage: the same in every network with the stage
 NET_STAGE_SETS = ("short_stages", "value_alone", "no_trade")
-OPTS_LISTS = ("cost_curve", "quad_cost", "pools")
+OPTS_LISTS = ("cost_curve", "quad_cost", "pools", "group_limits", "ramp")
 OPTS_BY_ITEM = ("route_share", "demand_curve", "base", "life", "reserves", "demand_parts")
 
 

@@ -520,6 +520,23 @@ def test_pools_share_capacity_across_routes():
         _solve_h(net, params, pools=[{a: 1.0, ('refine', 'bm', 'Li', 'CHN'): 1.0}])
 
 
+def test_group_limit_and_ramp():
+    """Unreleased. US cells are cheaper than China's, so the US makes all it may: a group ceiling holds it to 3 GWh in
+    2023, and a ramp of 2 GWh a year lets it grow to 5, 7 and 9; the first year has no ramp of its own. Both are
+    on the nodes' summed output, so they bind on pooled nodes too."""
+    net, params = toy()
+    for p in net["processes"]:
+        if p[0] == 'cell':
+            for y in Y:
+                net["cost"]['cell'][0][p[1:] + ('CHN', y)] = 1.5
+    nodes = [p + ('US',) for p in net["processes"] if p[0] == 'cell']
+    m, h = _solve_h(net, params, group_limits=[(nodes, {2023: 3.0})], ramp=[(nodes, {y: 2.0 for y in Y})])
+    assert m.Status == gp.GRB.OPTIMAL
+    assert [round(sum(h["prod"][n, y].X for n in nodes), 6) for y in Y] == [3.0, 5.0, 7.0, 9.0]
+    m, h = _solve_h(net, params, group_limits=[(nodes, {2023: 3.0})])
+    assert sum(h["prod"][n, 2024].X for n in nodes) > 9.0
+
+
 # ---- 0.13.0: a process's own lead, capacity ceilings, reserves over several nodes
 
 def test_process_lead_ceiling_and_pooled_reserves():
@@ -595,14 +612,26 @@ STOCK = {"regions": "all", "stages": ["refine"]}
 
 def test_stockpile_bridges_a_cut_it_sees_coming():
     """With refining shut in 2025 and no unmet demand allowed, the toy is infeasible unless refined lithium is
-    stocked in 2024 and drawn in 2025. Its holding cost is hold_share x the good's value (2.0: mine and refinery)."""
+    stocked in 2024 and drawn in 2025. The toy is undiscounted, so holding costs the stock's capital, 8% a year of the
+    good's value (2.0: mine and refinery)."""
     net, params = toy()
     assert "obj" not in N.solve(params, net=net, limits=CUT)
     r = N.solve(params, net=net, limits=CUT, stockpile=STOCK)
     held = {k: v for k, v in r["stock"].items() if k[:2] == ('refine', 'Li')}
     assert sum(v for k, v in held.items() if k[3] == 2024) > 0, "nothing stocked ahead of the cut"
     assert sum(v for k, v in held.items() if k[3] == 2025) < sum(v for k, v in held.items() if k[3] == 2024)
-    assert r["hold_cost"] == pytest.approx(0.10 * 2.0 * sum(r["stock"].values()), rel=1e-6)
+    assert r["hold_cost"] == pytest.approx(N.STOCK_CAPITAL_RATE * 2.0 * sum(r["stock"].values()), rel=1e-6)
+
+
+def test_a_discounted_stockpile_pays_its_capital_through_the_discount():
+    """0.19.0: discounted, the default holding share is nil, since refining a year early already costs (1 + rate) times
+    as much; the stock still bridges the cut, and it costs what making the good a year early costs."""
+    net, params = toy()
+    params = dict(params, discount=0.08)
+    r = N.solve(params, net=net, limits=CUT, stockpile=STOCK)
+    assert sum(r["stock"].values()) > 0 and r["hold_cost"] == pytest.approx(0.0, abs=1e-9)
+    paid = N.solve(params, net=net, limits=CUT, stockpile=dict(STOCK, hold_share=0.05))
+    assert paid["hold_cost"] > 0 and paid["obj"] > r["obj"]
 
 
 def test_stockpile_not_held_without_a_reason():

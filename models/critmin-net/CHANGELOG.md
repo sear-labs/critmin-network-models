@@ -3,7 +3,245 @@
 Versions follow SemVer. A change that moves `tests/baseline/` numbers on purpose is at least a minor
 version and says why here.
 
-## Unreleased
+## Unreleased (0.19.0)
+
+The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
+yards' holding share itself, and the cobalt option is off.
+
+- **The stockpile's holding cost has a basis** (`STOCKPILE["hold_share"]`, was a 10% placeholder). By default it is
+  the capital tied up in the stock: `STOCK_CAPITAL_RATE`, 8% real (the horizon's discount and annuity rate), in an
+  undiscounted run, and nothing in a discounted one, where a good made a year early already costs (1 + rate) times
+  as much. Physical storage stays `hold_unit`; the README cites the LME's US warehouse rent caps for 2026/27 (notice
+  25/187: 60 US cents per tonne a day for cobalt, 59 for nickel, about 0.22 USD per kg a year) for refined metal.
+  The toy test's holding cost is now 8% of the good's value; a new test checks that a discounted stock bridges the
+  cut at no holding share.
+- **The DRC's cobalt from its copper** (`horizon.KNOBS["co_from_cu"]`, off): its cobalt mining, mines and expansions
+  together, at most its 2024 output (USGS, 220 kt) times an index of its copper output (`True`: held at 2024).
+  Finding: it does not bind with copper held, with or without the export quota: the horizon asks the DRC for at most
+  183 kt (2030) without the quota and 96.6 kt with it. A solver test checks both the unchanged plan and a binding
+  case (copper at 60% from 2026). No DRC copper path is frozen; the index is the user's.
+
+- **Texas retirement forecast (tool #6, v0.1), `critmin_net.retire`.** When ERCOT's generators and storage reach
+  physical end of life, by year (2026-2050), county, weather zone and technology, in early, central and late cases;
+  `scripts/texas_retire.py` writes `results/texas_retire/` (MW and MWh retired and in service, a check table, the CEM's
+  long format by zone, `run.json`). Each unit retires by a Weibull lifetime from its online year, conditional on being
+  in service at the end of 2025; EIA-860's planned retirement years are honoured. A CEM export's buildout is layered
+  on by vintage and zone (`--buildout`). Inputs, frozen in `data/texas_fleet/`: the EIA-860 2025 ERCOT fleet (2,185
+  generators) and `lifetimes.csv`, every row sourced and checked (IRENA/IEA-PVPS 2016 for PV, NREL ATB 2025, Rand et al.
+  2026 for observed wind decommissioning, NREL and PNNL for storage, EIA for coal); gas, nuclear, hydro and the small
+  classes are proxies or placeholders and say so. Not modelled: wind's partial repowering, and economic retirement of
+  thermal plants (the CEM's). No existing model or baseline changes.
+- **Transformers (estimated), `retire.transformers()`.** Stock turnover for three classes: distribution transformers
+  (ERCOT's 12.84 M customers, EIA-861 2025, shared to counties by population and grown with the Texas Demographic
+  Center's projection, over 2.34 customers per transformer), step-up and main power transformers at the fleet's
+  plants, and pad-mounts at wind, solar and storage sites. Each fails by its own Weibull and is replaced; plant
+  transformers go when the plant retires. Parameters in `data/texas_fleet/transformers.csv` and lifetimes in
+  `lifetimes.csv`, each with its source or marked ours, derived or proxy (NREL 2024 and 2026 transformer demand
+  studies, DOE's 2024 efficiency rule, DOE's 2014 and 2024 large power transformer reports, CIGRE data, SMA
+  datasheets). Checks, not targets: the installed base comes out younger than NREL's estimate (5-16% of distribution
+  units over 33 years against about 55%), and replacements run faster than NREL's 2.5-3%/yr of stock including
+  growth, both saying distribution transformers outlive DOE's 32-year mean.
+- **Retirement records in place of proxies.** Thermal, hydro and biomass lifetimes are now the capacity-weighted ages
+  at which US generators actually retired, 2002-2025 (EIA-860 2025, frozen as `eia860_2025_retired_us.csv`;
+  `retire.observed_ages()`): early, central and late at the 25th percentile, mean and 75th percentile, with the
+  Weibull shape of the same coefficient of variation. Combined cycle, which has rarely retired, takes its own
+  censored mean as early and the combustion-turbine and steam-turbine means as central and late. The four nuclear
+  units retire at their NRC licence dates (`nuclear_licences.csv`; units 2 derived, to verify), and in the late case
+  after a subsequent 20-year renewal. Two EIA-860 county names are corrected at load (`COUNTY_FIX`), leaving no
+  unassigned zone.
+- **The CEM's side.** `read_buildout` spreads a pathway step's build (yearly to 2032, then five-yearly) over the years
+  since the previous step, and reads the CEM's `h2` as `h2_storage` (its statewide hydrogen Store, MWh, the CEM's
+  15-year life). `read_cem_retirements` and `apply_cem_retirements` (`--cem-retired`) hand thermal retirement to the
+  CEM's per-unit retirements (export_supply_chain.py's `<out>_retired_units.csv`, by EIA-860 plant and generator,
+  partial retirements allowed); nuclear keeps its licence date unless retired sooner. `forecast(by_vintage=True)` adds
+  the online year to the keys.
+- **Transformer gaps closed (estimated).** Transmission substation transformers are a fourth class (`tx_substation`):
+  HIFLD's 3,317 in-service Texas substations at 69 kV and up x ERCOT's 90% share of Texas load x 2.1 transformers per
+  substation (AEP Texas's FERC Form 1, 2023), about 6,270 at 51 MVA, held constant, with the large-power-transformer
+  lifetimes. Reciprocating engines and small oil units share one step-up per 120 MVA block (SPP facilities studies)
+  rather than one each. The distribution transformers' Weibull shape is 3.08, fitted to DOE's own lifetime table (89 FR
+  29947, Table IV.20). Check, not a target: the modelled substation base averages 20-24 years against DOE's 38-40 for
+  US large power transformers, which, like the distribution checks, says transformers last longer than the central
+  case.
+- **Wind partial repowering, `retire.repowering()`.** New blades, hubs and nacelles on old towers, at ages 8-18 (LBNL
+  wind market reports), as a flow of its own and not a retirement: the plant's end of life is unchanged (Rand et al.
+  2026: the effect on lifespan is not yet known). Rates from USGS's turbine database for Texas: about 8% a year of the
+  eligible, not yet repowered capacity in 2017-2020 (early case, to 2028, tapering in 2029) and about 2.5% in 2021-2025
+  (central, to 2028); none in the late case. The credit window closes with P.L. 119-21 and IRS Notice 2025-42
+  (construction by 4 July 2026, service within four years). About 39% of the 2005-2014 vintages and 90% of 2000-2004
+  were already repowered by 2025. Central 1,180 MW in 2026-2028; early 4,250 MW.
+- **Tonnes reaching end of life, `retire.tonnes()`.** Material in what retires (plants by vintage, repowered rotors and
+  nacelles, transformers, EV packs), from per-MW, per-MWh, per-MVA and per-unit intensities in
+  `data/texas_fleet/material_intensity.csv`, each row with its source and location and a low and high from the
+  sources' ranges: NREL/TP-6A20-81483 (2023), JRC EUR 30095 EN (2020) and Cooperman et al. (2021) for wind; IEA-PVPS
+  T12-33:2026 for solar, per MW DC (the fleet's DC/AC ratio, 1.30); Jasper et al. (2026) for grid batteries, its
+  supplementary enclosure and balance-of-system split itemised; ABB's 250 MVA EPD and IEA-PVPS Table 49 for power and
+  pad-mount transformers, and DOE's 2024 distribution transformer rule (Table IV.17, 482 lb for the 25 kVA overhead
+  unit) with its 2012 TSD's design report for the split; Argonne (2010) and IEA (2021) for coal, combined cycle and
+  nuclear plants, IEA's copper, nickel, chromium, cobalt and molybdenum digitized from its figure; NREL (2015) via the
+  battery network's yard cost for EV pack modules. Gas steam, oil and biomass plants use coal's figures (a proxy);
+  simple-cycle turbines take package masses for steel (Baker Hughes LM6000PF, Siemens SGT-8000H) and the combined-cycle
+  metals (proxy), gas engines the Wartsila 34SG and 50SG leaflets' masses, and hydro Sullivan et al. (2010) and IEA
+  (2021) for steel, copper and aluminium, with dam concrete only in the high case (dams are rarely removed). Solar is split into the module (scaled by install
+  year to that year's module mass: crystalline silicon and CdTe at their masses, ITRPV efficiencies and IEA-PVPS LCI
+  reports, weighted by LBNL's thin-film share of US utility additions; 129 t/MW in 2008 to 58 in 2024) and the plant
+  (cabling, structure, foundations). Battery cell minerals reuse the battery network's ICCT/GREET intensities: grid
+  storage with the LFP share by vintage interpolated between global points (10% in 2015, 33% in 2020, 65% in 2022,
+  80% in 2023, 90% in 2025: Wood Mackenzie, IEA) and NMC811 standing in for NMC; EV packs by model-year chemistry.
+  Central, 2026-2050: about 37.6 Mt, of which 22.6 Mt is concrete (mostly wind foundations, often left partly in
+  place) and 8.7 Mt steel; 0.51 Mt of blade composite; 3.1 Mt of EV pack modules holding 32 kt of lithium, 199 kt of
+  nickel and 26 kt of cobalt; 21 kt of graphite and 1.7 kt of lithium in grid battery cells.
+- **EV battery packs, `retire.ev_packs()`.** Texas light-duty EVs reaching end of life, statewide, 2026-2050: the
+  registered stock by model year (Atlas EV Hub's copy of the Texas DMV file, snapshot 2026-06-01: 380,554 BEV and
+  74,687 PHEV, taken as in service at the end of 2025) and future sales (EIA AEO2026, West South Central, times Texas's
+  share of that division's EVs from AFDC/Experian 2025: 0.863 BEV, 0.668 PHEV; 2026 less the model-2026 vehicles
+  already registered; cases CB2026 by default, ALTTRNP and HM2026 by `--ev-sales`), each vintage retiring at a
+  vehicle survival curve (Weibull fits to Lu (2006) NHTSA for early, Greene and Leard (2022) via ORNL TEDB for central
+  and late), times the pack kWh and US chemistry of its model year (DOE FOTW and IEA Global EV Outlook). Packs retire
+  with the vehicle (failure replacement under 0.5% for model years 2016 on). Checks: AEO2026's 2025 WSC BEV sales
+  times Texas's share give 92 k, against the observed 2025 stock gain of 92.7 k. Central: 355 GWh (4.9 M vehicles)
+  retired 2026-2050, 1,265 GWh in service in 2050; early 575 GWh, late 270.
+- **The battery network's terms, `retire.network_eol()` and `retire.network_check()`.** Texas packs reaching end of
+  life by year, use (storage, ev) and the network's chemistry groups (lfp, nmc_hi, nmc_lo), and Texas's share of the
+  network's own US retirements to 2040 (its US placements retired at `battery.LIFECYCLE` lifetimes). Texas is inside
+  the network's US region, so this is a check, not an addition. Central: about 9-10% of US EV pack retirements from
+  2030, 2-3% of storage. The two lifetimes differ: the network retires storage at a 10-year mean (tool #6's central is
+  15) and EVs at Xu et al. (2020); at the network's 10 years Texas would be 11-12% of US storage retirements to 2030.
+  `scripts/texas_retire.py` writes `ev_packs.csv`, `ev_check.csv`, `network_eol.csv` and `network_check.csv`.
+
+- **Rare earths and magnets, PRELIMINARY (`critmin_net.ree`)**: a second network on the engine, from the frozen
+  `data/ree_2023_2024/` inputs. Five deposit types, crack, separation (NdPr one good; Dy, Tb, La, Ce and the rest as
+  co-products), metal, alloy, sintered magnets by grade (EV, wind, other), and swarf recycling, over LLNL's regions
+  plus Myanmar's mines. `solve()` for 2023-2024 on either demand source (IEA's magnet REE or Iluka's NdPr),
+  `forward()` to 2040 on IEA's outlook with named projects, China's mine quota and a Myanmar cut. Nothing else
+  moves: the battery model and its baseline are unchanged.
+- `scripts/ree_check.py` (the network against 2023-2024: USGS mine output, separation and magnet shares, recycling,
+  prices), `scripts/ree_forward.py` (six scenarios), `tests/test_ree.py` (inputs and projects without a solver; the
+  2023-2024 backcast and the forward solve with one).
+- **Demand (proposed 2026-12-07, confirmed by Jones 2026-12-08): Iluka's consultant average (Adamas, Project Blue, Wood Mackenzie) is the base,
+  read as REE going into magnet making**, with IEA's scenarios for growth only. Checked by NdPr mass balance against
+  USGS ore: Iluka's reading needs 47 kt of primary NdPr metal a year against 56-59 kt supplied (a surplus, as the
+  halving of NdPr prices in 2023-2024 says there was; it is bought by stock buyers, below). IEA's
+  'magnet REE' is all demand for Nd, Pr, Dy and Tb, only 60% of it magnets (C259), and needs 71-94 kt in every
+  reading: it cannot be met from what was mined.
+- **Stock buyers (2026-12-07, Jones: "update the Dy, La and Ce prices")**: each oxide's surplus over its observed
+  use (what the observed mining makes, less magnets' content net of recycling and direct use) is bought on a demand
+  curve (`load()`'s `stock` and `stock_anchor`, `network(stock=True)`, elasticity -0.5 a PLACEHOLDER) through the
+  observed years' mean surplus and mean price, one curve for every year, buying at most at that mean price
+  (stockpiles do not outbid users): NdPr, Dy, Tb, La and Ce in 2023-2024, the co-products Dy, La and Ce in later
+  years. Before, surplus went unused at no value, so Dy, La and Ce priced at nothing and NdPr and Tb carried the
+  whole joint cost. 2024's Dy and Tb prices are MCS 2026's (257, 812). `stock=False` gives the network without them.
+- **Nothing is calibrated (2026-12-08; Jones, 2026-12-07: "never fit to a year ... use curves or equations that use
+  dynamics to get close to real data")**. The first version calibrated 2023 by positive mathematical programming
+  (each mine held at its USGS level, the holds' duals turned into quadratic costs and carried to every year) and
+  held 2024 out; that fits a year, so `calibrate()`, its wedges and `CAL_YEAR` are gone. Each year's facts are
+  inputs: mine output and China's quotas, reported costs, demand. China's mines are held to their quotas (USGS
+  reports China's output as the quota) and Myanmar's to its recorded output, with no headroom; elsewhere capacity is
+  observed output x HEADROOM (1.2), a stand-in where no nameplate is published. Parameters that only observed
+  outcomes give are estimated across both years, never anchored to one: China's processing cost (below), China's
+  separation capacity (its quota times the mean ratio of separation to quota), the stock curves.
+- **Lynas's cost per kg fed, not per kg sold** (a units error): its cost of sales per kg REO sold (D39 2023, D40 2024,
+  each year's) is turned into a cost per kg of Mt Weld REO fed by NdPr's recovered share of the feed over its share
+  of Lynas's sales (46% in FY24, D28's note), about 0.46 kg sold per kg fed, since Lynas cut La and Ce: crack and
+  separate USD 5.6 (2023) and 6.1 (2024) per kg fed, where 14.8 had stood. This one correction is what brings Mt
+  Weld and Mountain Pass into production without wedges.
+- **China's processing cost** (GAPS.md item 6's "inferred from prices"): what Mountain Pass ore was worth as oxides at
+  each year's prices less what China paid for it (MP's realised price), averaged over 2023 (4.3) and 2024 (4.0):
+  USD 4.2 per kg REO fed, in every year.
+- **Australian ore stays out of China**: Lynas's chain is integrated (Mt Weld, Kalgoorlie, Malaysia). Australia's ore
+  is its own deposit type, `mtweld` (Mt Weld's distribution), with a prohibitive tariff into China on it and its
+  concentrate, so the ban follows the ore through other regions; Thailand's 2-4 kt, which does go to China, is
+  kept out with it (a known error).
+- **The backcast (`scripts/ree_check.py`), Iluka's base, model / observed; every number a check, nothing held**:
+  - Mines, kt REO: world 379 / 376 (2023) and 387 / 384 (2024); US 37.7 / 41.6 and 45.9 / 45.5; Australia 23.5 /
+    19.6 and 31.5 / 31.1; China and Myanmar at their quotas and output, as inputs. Australia and ROW sit at their
+    capacity stand-ins.
+  - China's share of separation 91% and 92% (IEA: 91%); of magnets 90% and 99% (92%, 94%).
+  - Prices, USD per kg: NdPr 64 / 75 and 39 / 55 (falls 39% against 27%, levels 14-28% low); La 0.97 / 0.96 and
+    0.72 / 0.97; Ce 1.12 / 1.03 and 0.84 / 1.21; Dy 97 / 330 and 294 / 257; Tb 348 / 1,298 and 1,055 / 812. In 2024
+    Dy and Tb sit at the stock curves' ceiling (the two years' mean price), so those buyers, not the network, set
+    them: the remaining anchor, kept by Jones 2026-12-08.
+  - IEA's demand reading prices NdPr at 138 in both years (75, 55): it cannot be met from what was mined, so Iluka's
+    reading stays the base.
+  - Physical records behind the misses, before any parameter: Iluka's demand is 2024's in both years (2023's would
+    move NdPr's level); the ionic-clay distribution is two unnamed head samples (GAPS.md item 1), which sets Dy and
+    Tb; Dy and Tb per magnet are fixed (no thrifting or substitution).
+- **Forward runs on named projects (2026-12-08; `forward()`'s default, `network(projects=, substitute=)`, both off
+  by default so the backcast is unchanged)**. New frozen input `data/ree_2023_2024/projects.csv` (639 rows, ids E:
+  about 160 projects from company filings, technical reports and exchange announcements, and IEA's outlook by
+  country); every row the network reads checked against its source (55: 50 confirmed, 3 corrected, 2 not found;
+  `verification.csv`), plus Kangankunde's and Pela Ema's operating costs (E638, E639). Mines now grow only by:
+  - committed projects (operating, ramping, building or past FID) from their first year at no capital cost:
+    Kangankunde, Serra Verde's Pela Ema, Longonjo, Nolans;
+  - studied projects (DFS or PFS), built from their first year at their own capital and operating cost up to their
+    capacity: Caldeira, Carina, Songwe, Vara Mada, Makuutu, Browns Range, Yangibana, Koppamurra, Wicheeda;
+  - existing mines' brownfield room, half their 2024 capacity (the battery horizon's EXPANSION share); Myanmar held
+    at its 2024 output;
+  - greenfield mines of each ore type outside China and Myanmar, at the median capital and operating cost of that
+    type's studied projects (monazite 55 USD per kg a year and 18 USD per kg; ionic clays 78 and 32), after the
+    region's mine lead, dearer the more are built (below).
+  Each project is a deposit of its own with its published NdPr, Dy and Tb shares of TREO (the ore type's sample for
+  the rest): with China's ionic-clay sample, every clay mine was Dy-rich and greenfield clays won everywhere.
+  Separation plants committed for 2027 join their regions: Eneabba, Mountain Pass to 20 kt, Ucore's Louisiana line.
+  Left out, and why, in `PROJECTS`' notes: no TREO basis (Donald, Colossus), unverified (Ngualla), ores the model
+  has no type for (peralkaline and eudialyte).
+- **Dy for Tb in magnets** (`TB_PER_DY`, 1.63 kg of Dy per kg of Tb at equal coercivity: Durgun et al. 2025's
+  grain-boundary diffusion at 0.4 wt%, 568 against 348 kA/m; the ratio is ours, and no peer-reviewed ratio was
+  found): two alloy routes per grade beside the published mix, from the first projected year.
+- **Greenfield mines dearer the more are built** (`greenfield_curve()`): the studied projects, in order of all-in cost
+  (operating cost plus capital at the battery horizon's CRF), trace a cost curve over their cumulative capacity,
+  cost rising about 35% for each doubling (slope 0.43, fitted across the nine projects, not to any year). Greenfield
+  output past them, all ore types and regions together, adds what that curve says the next mine would cost, on top
+  of each greenfield mine's own (build()'s cost_curve). Before, every greenfield mine cost the same, so prices went
+  flat after 2028 in every scenario.
+- **Magnet demand on demand curves in projected years** (`forward(magnet_curves=True)`, as the battery horizon's end
+  uses): IEA's outlook quantity at the backcast's mean 2023-2024 magnet price by grade and region, with the
+  short-run elasticity of demand for the magnet elements, Shojaeddini et al. 2025's Nd, Pr, Dy and Tb averaged
+  (-0.125, C450-C456; the IMF's WP/2026/072 averages the same four). Short run because each year's curve answers that
+  year's price alone; the long-run mean (-0.59) would cut 2040's demand by a third. With fixed demand and the
+  shortage penalty (5x China's cost), demand went unmet once greenfield costs passed the penalty, and the last year
+  (which may leave none unmet) built for the whole shortfall.
+- **Kangankunde's operating cost** (E638, US$2.92 per kg TREO FOB, its 2024 feasibility study as Lindian's annual
+  report restates it): it runs from 2026, where on the monazite median it stood idle. Pela Ema's one published cash
+  cost (E639) is a ramp-up year's, 138 t sold, so it keeps the clays' median.
+- **Oxide stocks carried between projected years** (`network(carry=True)`, on in `forward()`): anyone may hold
+  separated oxides from one year to the next at 8% a year (the battery horizon's `RATE`) of the oxide's mean
+  2023-2024 price. Without them each year's prices answered that year alone: in 2025-2027, before new mines could
+  open, Dy and Tb ran short and, mined with NdPr, took all the mines' cost (NdPr 10 USD per kg in 2027, Dy 1,929,
+  Tb 3,066). Stocks are held with perfect foresight, an upper bound; NdPr stocks build to about 30 kt.
+- **Engine: `build(stockpile=...)`'s `hold_unit` takes (stage, good) keys** as well as stages, for a holding cost per
+  good. Stage keys work as before.
+- **Engine: `build(group_limits=, ramp=)`**: a ceiling on a set of nodes' summed output in a year, and a limit on how
+  much it may grow over the year before (a build-up time for what needs no plant of its own). Both bind on pooled
+  nodes, whose own capacity does not. `combine()` merges them. None adds nothing.
+- **2025 check** (`scripts/ree_check.py`): the forward run's 2025 prices against USGS's (D3, D22, D23) and Lynas's
+  China NdPr (D33). 2025 is not an input. NdPr 65 against 69 and 55; Dy 294 against 239; Tb 2,586 against 1,010
+  (no stocks at the start; see the switching entry). Also the Tb/Dy ratio of what is made against China's
+  separated output (Baiinfo via Xiamen Tungsten, B128-B139): 0.19-0.20 against 0.17-0.18.
+- **USGS prices for 2016-2025** (D143-D163, from the Mineral Commodity Summaries 2021, 2025 and 2026 PDFs at
+  pubs.usgs.gov): Dy and Tb oxide every year, Nd oxide 2016-2020, NdPr 2021-2022. D20-D23 (2024-2025 Dy and Tb), until
+  now taken from search text, were read from the source and confirmed. Checks only: the check script compares Tb's
+  price over Dy's, the model's 2025-2040 (1.38-1.46) against USGS's 2016-2025 (2.1-5.4, mean 3.2).
+- **Dy-Tb switching on an expert curve, built up over years** (`substitution()`, `substitution_blocks()`; C484-C490,
+  Smith 2018's elicitation): free in both directions, the substitution routes held Tb at about 1.4 times Dy in every
+  year, against 2.1-5.4 in USGS's 2016-2025 prices. Each route now has the experts' five-year curve as a cost curve
+  on the share of each grade's alloy it makes (mirrored for Dy in place of Tb), and its share may grow by at most
+  1.9% of the alloy a year: the curve's first block over the experts' five years, as a build rate limits plants.
+  Switching is closed in the observed years (pooled, so `cap_max` had not closed it: the forward run's 2024 Tb was
+  443 against the backcast's 1,055; now both are 1,055). Tb/Dy is about 8.8 in 2025-2027, 2.4 in 2028, 1.4 from
+  2035; the mean over 2025-2040 is 2.9. The result is sharp in the rate: 5% a year pins Tb at 1.4 times Dy.
+- **Longer mine leads solve**: a mine lead past the observed years held starting capacity, headroom included, above
+  Myanmar's ceiling (its 2024 output), so `forward(lead={'ree_mine': 8})` was infeasible. Starting capacity is now
+  within the ceiling; the base case is unchanged.
+- **`docs/ree.md`**: the network, how to run it, the base case and its sources, `forward()`'s options and how to
+  add a scenario, and what a scenario cannot set yet (export controls, the DoD price floor, a quota path).
+- **Base case defaults confirmed** (Jones, 2026-12-08): Iluka's demand base, the stock buyers' cap at the mean
+  2023-2024 price, and the short-run elasticity (-0.125). Every other option is a scenario.
+- **Base case, IEA STEPS, PRELIMINARY**: NdPr 65 (2025), 81 (2028), 91 (2030), 117 (2035) and 143 (2040) USD per kg;
+  Dy 294 to 421; Tb 2,586 in 2025, 774 in 2028, 581 in 2040. Nothing is unmet; magnets taken fall from 94% of IEA's
+  quantity in 2025 to 87% in 2040. Mines in 2040: allies 118 kt, ROW 66, US 82 (Mountain Pass at its brownfield ceiling), China at its 2024
+  quota, Myanmar at its 2024 output. APS and NZE reach NdPr 175 and 202 by 2040; without China's quota, 81.
+  `STEPS_open` keeps the earlier open build (fixed demand, no substitution, no stocks) for comparison.
 
 - **Grid equipment, the transformer chain: frozen inputs** (`src/critmin_net/data/grid_2023_2024/`, 1,696 rows in five
   files, ids G, H, T, M, D), for the network scoped in `docs/grid-scope.md`: electrical steel, cores, winding wire,
@@ -116,6 +354,7 @@ version and says why here.
   makers from Fortune's share of Taiwan's output by class, and Colombia's qualified part as the share its plants
   exported in 2022 (DANE). US imports by origin: large units within 0.02 of observed; distribution the allies 0.35
   (0.49 observed), Mexico 0.54 (0.31), the rest of the world 0.11 (0.17). Default backcast $64,494M.
+
 
 ## 0.18.0 (2026-12-05)
 

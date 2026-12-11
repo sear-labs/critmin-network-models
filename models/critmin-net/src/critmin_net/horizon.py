@@ -332,6 +332,13 @@ KNOBS = dict(
     greenfield=None,               # new mines' operating costs: None takes GREENFIELD; {} prices new capacity at the
                                    # region's own cost (0.12.1's rule), a dict overrides
     strict=True,                   # audit(): refuse to solve while a fixed or flat piece has no reason in ALLOW
+    # 0.19.0: the DRC's cobalt as copper's co-product. Its mines are copper mines (TFM, KFM, KCC, Mutanda; X94, X102,
+    # X103), so its cobalt grows with its copper, not with cobalt's price: CMOC's TFM expansion added 17 kt of cobalt
+    # with 200 kt of copper (X102). None: off, cobalt mined in the DRC on its own curve as before. {year: index}: the
+    # DRC's cobalt mining (its mines and brownfield expansions) at most its 2024 output (USGS, 220 kt) times this
+    # index of its copper output (2024 = 1.0, straight between, held after); True: {2024: 1.0}, copper held at 2024.
+    # The index is the user's: no copper path for the DRC is frozen yet (Cu per Co cancels, so only growth matters).
+    co_from_cu=None,
 )
 # Cost curves over time: {(opex|capex, stage): {year: index over 2024}}, straight between, held after 2040.
 #   cells, mid: Argonne BatPaC's pack paths, NMC and LFP averaged (E30-E45; the depreciation line for capital; its
@@ -1078,6 +1085,21 @@ def drc_cobalt_quota(m, h, quota=None):
     return out
 
 
+def drc_copper_cobalt(m, h, inputs, path=True):
+    """KNOBS co_from_cu (0.19.0): the DRC's cobalt mined, its mines and expansions together, at most its 2024 output
+    times an index of its copper output ({year: index}, 2024 = 1.0, straight between, held after; True: held at 2024).
+    Years up to 2024 are left alone (observed). Returns {year: constraint}."""
+    from gurobipy import quicksum
+    path = {max(B.YEARS): 1.0} if path is True else dict(path)
+    base = inputs["mine"].get(('Co', 'SPC', max(B.YEARS)), 0.0)
+    nodes = [n for n in h["ALL"] if n[-1] == 'SPC' and n[0] == 'mine' and N.output(n[:-1]) == ('mine', 'Co')]
+    out = {}
+    for y in h["Y"]:
+        if y > max(B.YEARS) and nodes:
+            out[y] = m.addConstr(quicksum(h["prod"][n, y] for n in nodes) <= base * _line(path, y))
+    return out
+
+
 def feoc_constraints(m, h, net, law="PL 119-21"):
     """45X's prohibited-foreign-entity rules (PL 119-21), as compliance: in every year a credit is paid, US plants at a
     credited stage take at most (1 - threshold) of their inputs from China (policy.feoc_thresholds(): components 60% in
@@ -1188,6 +1210,8 @@ def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, kno
         feoc_constraints(m, h, net, policy.get("law", "PL 119-21"))
     if policy is not None and policy.get("drc_quota", True):
         drc_cobalt_quota(m, h, policy.get("drc_quota_kt"))
+    if k.get("co_from_cu"):
+        drc_copper_cobalt(m, h, inputs, k["co_from_cu"])
     return obj + fpen, h, dict(net=net, params=params, bkw=bkw, need=need, audit=report, floors=fl)
 
 

@@ -1,0 +1,6 @@
+year,state,ba_code,sector,customers,source
+2025,TX,ERCO,residential,11216639,"EIA-861 2025 final (f8612025.zip, files dated 2026-10-07), Sales_Ult_Cust_2025.xlsx, sheet States, rows State=TX and BA Code=ERCO, Customers Count columns summed over utilities"
+2025,TX,ERCO,commercial,1274447,"EIA-861 2025 final (f8612025.zip, files dated 2026-10-07), Sales_Ult_Cust_2025.xlsx, sheet States, rows State=TX and BA Code=ERCO, Customers Count columns summed over utilities"
+2025,TX,ERCO,industrial,349450,"EIA-861 2025 final (f8612025.zip, files dated 2026-10-07), Sales_Ult_Cust_2025.xlsx, sheet States, rows State=TX and BA Code=ERCO, Customers Count columns summed over utilities"
+2025,TX,ERCO,transportation,3,"EIA-861 2025 final (f8612025.zip, files dated 2026-10-07), Sales_Ult_Cust_2025.xlsx, sheet States, rows State=TX and BA Code=ERCO, Customers Count columns summed over utilities"
+2025,TX,ERCO,total,12840539,"EIA-861 2025 final (f8612025.zip, files dated 2026-10-07), Sales_Ult_Cust_2025.xlsx, sheet States, rows State=TX and BA Code=ERCO, Customers Count columns summed over utilities"

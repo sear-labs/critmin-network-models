@@ -43,8 +43,8 @@ regions. The regional calibration, the battery network and everything since are 
 One engine for supply-chain networks passed as data, solved as a mixed-integer or linear program in gurobipy:
 regions, trade arcs, capacity built after a lead time, costs, demand, policy and shocks
 ([`src/critmin_net/network.py`](src/critmin_net/network.py)). The battery network (`battery.py`) and its projection
-to 2040 (`horizon.py`) are built on it; other networks (rare earths, energy equipment) are planned on the same
-engine.
+to 2040 (`horizon.py`) are built on it. A rare-earths and magnets network (`ree.py`, PRELIMINARY) runs on it too:
+**[docs/ree.md](docs/ree.md)** explains it and how to add a scenario. Energy equipment is planned on the same engine.
 
 - **Every number is sourced** (`src/critmin_net/data/`, one row per number with its source). Where a number is an
   assumption of ours, the code and the data say so.
@@ -247,11 +247,11 @@ Off unless asked for, and off it adds nothing to the model. The options and thei
 |---|---|---|
 | `regions` | `['US']` | who holds stock: a US strategic reserve; `'all'` for inventory in any region |
 | `stages` | every stage of the network | whose outputs can be stocked |
-| `hold_share` | `0.10` | **placeholder, no source yet**: holding cost a year, as a share of the good's value (China's embedded cost, as the trade cost uses) |
+| `hold_share` | the capital's cost | holding cost a year, as a share of the good's value (China's embedded cost, as the trade cost uses). By default the capital tied up: 8% (`STOCK_CAPITAL_RATE`, the battery horizon's real rate) in an undiscounted run, nothing in a discounted one, where a good made a year early already costs that much more |
 | `initial` | none | stock at the start, by (stage, good, region) |
 | `max` | none | ceiling on a stage's stock in a region, every good summed |
 | `from_year` | none | no stock held before this year |
-| `hold_unit` | none | a cost per unit held a year, by stage, on top of `hold_share` (goods worth nothing still cost to store) |
+| `hold_unit` | none | a cost per unit held a year, by stage, on top of `hold_share` (goods worth nothing still cost to store). For refined metal, the LME's US warehouse rent caps (2026/27: 60 US cents per tonne a day for cobalt, 59 for nickel) are about 0.22 USD per kg a year |
 | `end_at_least_start` | on | no stock drawn in the last year, and each good ends at least where it started |
 
 The end condition matters: without it the model empties the stockpile in the horizon's last year for
