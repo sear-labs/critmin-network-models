@@ -243,6 +243,119 @@ yards' holding share itself, and the cobalt option is off.
   quota, Myanmar at its 2024 output. APS and NZE reach NdPr 175 and 202 by 2040; without China's quota, 81.
   `STEPS_open` keeps the earlier open build (fixed demand, no substitution, no stocks) for comparison.
 
+- **Grid equipment, the transformer chain: frozen inputs** (`src/critmin_net/data/grid_2023_2024/`, 1,696 rows in five
+  files, ids G, H, T, M, D), for the network scoped in `docs/grid-scope.md`: electrical steel, cores, winding wire,
+  bushings and tap changers, transformers in tool #6's classes and shunt reactors, for the US with Texas as a part of
+  US demand. An independent check of 184 rows (181 confirmed, 3 corrected, applied in the rows); `GAPS.md` lists what
+  the sources do not give. No model reads them yet; nothing else changes.
+- **`docs/grid-scope.md`**: grid equipment as separate chains on the one engine (transformers first, then switching
+  and reactive power, then lines; power electronics and HVDC as their own networks), each taking the others' demand
+  as fixed and solved in turn; national first with Texas as a subset; levels global, national, state (Jones,
+  2026-12-09).
+- **`docs/levels-scope.md`**: the state level as demand parts of a region's demand, sharing its balance and price,
+  off by default; a test of whether a state moves the national price; paper 2's Texas bookkeeping moved into it.
+- **`build(demand_parts=...)`**, step 1 of that scope: `{(good, region, year): {part: {"share": s} or {"units": q} or
+  both}}` splits a region's final demand (with its extra demand) and its demand curve into named parts in the one
+  balance, at one price; no node, region or arc is added. A share takes that share of the demand and of each curve
+  block; units are fixed demand (a number or a linear expression), replacing the part's share if it has one; shares
+  must add to one. `parts_served(h)`, and `results()["served_parts"]`, give each part's demand served. `combine()`
+  unites it like the other keyed options. Off unless used: `h["served"]` keeps its keys, and nothing else moves
+  (`tests/test_parts.py`: shares alone reproduce the unsplit objective and price on a toy worked by hand).
+- **`critmin_net.grid`: the transformer chain and its 2023-2024 backcast** (step 2 of `docs/grid-scope.md`).
+  GOES and amorphous ribbon, stacked and wound cores, copper and aluminium conductor, and transformers in tool #6's
+  classes plus shunt reactors, on US, MEX, ALLY, CHN and ROW, with rules of origin and US tariffs as in force. Inputs
+  from `data/grid_backcast/anchors.csv`, new, written by `scripts/grid_backcast_inputs.py` from `grid_2023_2024/`'s
+  rows by id: each input or held-out check with its method (direct, derived, stand-in) and source ids.
+  `grid.solve()` (an LP, capacity as given), `grid.check()` (the model against the checks),
+  `scripts/grid_backcast.py`. No calibration: the first run misses Mexico's and the allies' share of US imports and
+  Mexico's GOES imports, each traced to a named stand-in (`docs/grid-scope.md`, `GAPS.md`). Texas can be a demand
+  part of the US. Nothing else changes; `tests/test_grid.py`.
+- **Grid transformer chain: a second collection of frozen inputs** in `grid_2023_2024/` (1,591 rows in six
+  files, ids X, A, W, P, S, U), for the stand-ins the first backcast missed on: plants, capacity and revenue per kVA in
+  Mexico, the allies, the rest of the world and China; tariffs, anti-dumping duties and procurement rules outside the
+  US; GOES capacity and output by producer (China's from the China Society for Metals); US plants; freight to the
+  first US port by origin. An independent check of 168 rows (166 confirmed, 2 corrected, applied in the rows);
+  `GAPS.md` adds what is still missing and where sources disagree. The backcast does not read them yet.
+- **`build(freight=...)`**: an arc's trade cost as a share of the traded good's value, keyed like tariffs
+  (`{(stage, [good,] exporter, importer): share or {year: share}}`), in place of `ship_value_share` there; a year
+  without a share keeps the default. Off unless used (`tests/test_freight.py`: the default share on every arc changes
+  nothing; freight of the default plus t equals a tariff t). `combine()` unites it like tariffs.
+- **The transformer backcast on the second collection**: `scripts/grid_backcast_inputs.py` reads the new files and
+  replaces the stand-ins they give values for (GOES capacity by region, assembly cost outside the US on one price
+  basis, Mexico's by its pay, US distribution capacity, part of Mexico's and the allies' assembly capacity), and adds
+  tariffs into every region and freight into the US by origin; `grid.load()` reads both, `grid.network()` passes
+  freight. `anchors.csv` now 837 rows (642 inputs, 172 stand-ins). Still uncalibrated: the misses move from cost to
+  capacity (`docs/grid-scope.md`, second run).
+- **Grid transformer chain: a third collection of frozen inputs** in `grid_2023_2024/` (2,775 rows in five files,
+  ids N, F, K, Y, Z): national transformer output and utilisation, makers and plants (capacity, staff, floor area);
+  installed transformer fleets and additions by voltage (China's CEC and NEA, KEPCO, TEİAŞ and TEDAŞ, CFE, ONS, CEA,
+  Terna, REE, SEC, NEPRA, Eskom, EVN, PLN and others) and Ember's generation capacity. Independent checks of 359 rows
+  (353 confirmed, 6 corrected, applied in the rows).
+- **The transformer backcast on the third collection**: capacity outside the US is output over makers' utilisation,
+  or published plant capacity, in place of demand x 1.15; demand outside the US is what grids install (published
+  fleets' stock change plus retirements over a 40-year life, or gross additions; the median fleet per GW of
+  generation where no fleet is published; step-ups from generation added), in place of the IEA total less US and
+  Chinese output. China's demand is no longer its output. `anchors.csv` 837 rows (126 stand-ins). Still
+  uncalibrated: the misses now trace to one cost per region (`docs/grid-scope.md`, third run).
+- **Supply curves for the transformer backcast** (`grid.network(curves=True)`, `grid.solve(curves=True)`,
+  `scripts/grid_backcast.py --curves`; off by default, so the default run is unchanged at 65,769 million USD). Each
+  region's assembly is a stepped curve through the engine's `cost_curve`. There is a step per maker whose revenue per
+  kVA is in the rows: India's listed makers and Turkey's Astor for the rest of the world, China XD and TBEA for China.
+  Each step is sized by the maker's MVA and costed as the region's cost is. Then comes an emergency step above
+  capacity, the US Census's emergency capacity over full capacity (11-19%), at the overtime premium. The new
+  anchors rows are in group `curve` (300 rows). Result: imports into the US split among Mexico, China and the rest of
+  the world, but US and allied plants still make almost nothing. Every foreign step is below their one cost, so the
+  gap is not one curves close (`docs/grid-scope.md`, supply curves).
+- **The allies' assembly cost by class:** Japan's production value per kVA in the matching size band (METI,
+  A147-A152), against the US value of the same class, in place of its large-unit band for every class. Allied
+  distribution falls from 26,023 to 10,832 USD/MVA (2023) and substation from 6,735 to 5,067. The allies now make
+  200-300 GVA a year in the backcast and supply 26% of US large-unit imports in 2024 (32.5% observed). Default
+  objective 64,497 million USD (was 65,769) (`docs/grid-scope.md`, the allies' cost by class).
+- **Qualification for the transformer backcast** (`grid.network(qualify=True)`, `grid.solve(qualify=True)`,
+  `scripts/grid_backcast.py --qualify`; off by default): US buyers take a US-standard good per class, made only in the
+  qualified share of each region's capacity (the anchors' new `qualify` rows, from DOE's makers and plants and
+  utilities' and the RUS approved lists). US plants now make about two-thirds of US distribution units (observed about
+  70%), and about 9 GVA of US pad-mount demand goes unmet each year. New engine option `params["short_last"]` (unmet
+  demand in the last year too; off by default). Two frozen collections: `qualification.csv` (159 rows, ids Q) and
+  `orders.csv` (401 rows, ids B, for the order queue; not read yet), with `verification_5.csv` (143 rows checked, 134
+  confirmed, 8 corrected, 1 not reached). The default backcast is unchanged (`docs/grid-scope.md`, qualification).
+- **The order queue and buyers' rules for the transformer backcast** (`grid.solve(queue=True, home=True)`; off by
+  default). Engine: `params["backlog"]` (unmet orders owed the next year at the shortage penalty per year waited, from
+  a starting queue) and `build(import_cap=...)` (an importer's imports from one or several exporters at most a share
+  of its demand). The grid's starting US queue comes from the lengthening of lead times from 2019 to 2022; the
+  2023-2024 lead times stay checks (the queue's wait by Little's law). The allies' imports of distribution, substation
+  units and reactors from China and the rest of the world are capped at the share of their demand held by utilities
+  under no rule (Japan, Canada, Australia; stand-in). The allies' large-unit qualified share is 0.60-0.62, from 1, and
+  Canada's large-unit plants (about 9.5 GVA) join the allies' capacity. With the queue, US plants run full in every
+  class and the US distribution import share is 0.29 (observed 0.275); the wait is a third to a half of the quoted
+  lead times, and the allies' share of US large-unit imports stays about twice the observed. With the queue, the
+  import-share checks divide by what was delivered. A fifth collection: `doe_certification.csv` (50 rows, ids C),
+  `plants_canada.csv` (85, E), `lead_times_origin.csv` (229, L), `buyers_rules.csv` (117, R), with
+  `verification_6.csv` (93 checked, 88 confirmed, 5 corrected). The default backcast is unchanged at $64,497M
+  (`docs/grid-scope.md`, the order queue).
+- **Fixed: the transformer backcast's import checks by origin** counted only the partners the first collection
+  listed, so the allies' and the rest of the world's observed shares were too low (the allies' share of US large-unit
+  imports read 0.33; with every partner it is 0.56). They now sum every partner (`us_imports_by_partner.csv`, 280
+  rows, ids V, UN Comtrade). Checks only; no input moves.
+- **The transformer backcast: Taiwan's demand with the allies, home buyers first, Canada's and Colombia's
+  distribution plants.** Taiwan's demand moves from the rest of the world to the allies, where its makers' capacity
+  and its exports already were (about 15 GVA a year; the default backcast moves from $64,497M to $64,503M). Where
+  utilities buy at home under a rule (Korea, Taiwan, the EU), each country's listed plants make their share of its
+  demand, and that much of the allies' qualified capacity is not open to US buyers (the large-unit qualified share
+  falls from 0.60-0.62 to 0.47-0.52). Canada's distribution plants (Cam Tran, Pioneer Granby; about 2 GVA) join the
+  allies' capacity, and Colombia's plants (DANE) are named in the rest of the world's, all qualified. With
+  qualification, the queue and buyers' rules, US large-unit imports by origin match within 0.03 (the allies 0.55
+  against 0.56); distribution does not yet (the allies 0.30 against 0.49, the rest of the world 0.24 against 0.17), and
+  Taiwan's distribution capacity was missing (refined below). A hold from the makers' own 2022 sales by destination and Brazil as
+  qualified for distribution were tried and not used (`docs/grid-scope.md`). A sixth collection:
+  `plants_distribution.csv` (111 rows, ids J) and `makers_destinations.csv` (269, O), with `verification_7.csv`
+  (58 checked, 57 confirmed, 1 corrected).
+  Refined the same day: Fortune split by class from its unit plan and kVA sold (5% distribution), Taiwan's other
+  makers from Fortune's share of Taiwan's output by class, and Colombia's qualified part as the share its plants
+  exported in 2022 (DANE). US imports by origin: large units within 0.02 of observed; distribution the allies 0.35
+  (0.49 observed), Mexico 0.54 (0.31), the rest of the world 0.11 (0.17). Default backcast $64,494M.
+
+
 ## 0.18.0 (2026-12-05)
 
 The last two engine additions in `docs/networks-outline.md` (section 2), before the next networks. Off unless used:

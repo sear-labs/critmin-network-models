@@ -34,7 +34,10 @@ Hooks (all off by default):
                        the model chooses, at a holding cost; none is drawn in the last year, and it ends
                        with at least what it started with (STOCKPILE: options, defaults)
   * tariffs            ad valorem, by arc and stage or good, on the traded good's embedded value
+  * freight            trade cost by arc and stage or good, as a share of the traded good's embedded value
   * quad_cost, cost_curve, demand_curve, pools   rising costs, stepped supply and demand curves, shared capacity
+  * demand_parts       a region's final demand (and its demand curve) split into named parts that share its balance
+                       and price, a state as a part of national demand, say; parts_served() reports each part
 combine() (0.18.0) makes several networks one model, sharing goods and processes by name (see its docstring);
 critmin_net.examples.byproduct() shows a minor metal taken from a host outside the network.
 params also take: ship_value_share (trade cost as a share of the goods' value, the same at every stage; default
@@ -267,7 +270,8 @@ def by_year(v, y):
 
 def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, losses=None, reserves=None, life=None,
           lead=None, route_share=None, extra_demand=None, base=None, quad_cost=None, cost_curve=None,
-          demand_curve=None, tariffs=None, pools=None, group_limits=None, ramp=None):
+          demand_curve=None, tariffs=None, pools=None, demand_parts=None, freight=None, import_cap=None,
+          group_limits=None, ramp=None):
     """Add the network to model m; returns (objective expression, handles).
 
     fix_int: integer solution from a previous solve; fixes the integers so the LP gives duals.
@@ -296,9 +300,21 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     demand_curve: {(good, region, year): [(size, value), ...]}, a stepped demand curve on top of final demand: up
       to `size` more units are taken in each block, each worth `value` per unit (subtracted from the objective).
       Values should fall block by block. None adds nothing.
+    demand_parts: {(good, region, year): {part: {"share": s} or {"units": q} or both}}, the region's final demand
+      (its own plus extra_demand) and its demand curve split into named parts, all in the region's one balance at one
+      price; no node, region or arc is added. A part with a share takes that share of the final demand and of every
+      block of the curve, at the same values. A part with units is fixed demand of that many units (a number or a
+      linear expression) and takes nothing from the curve; with a share too, the units replace its share (paper 2's
+      Texas: its share of US storage replaced by the energy model's cells). Shares must add to one, so nothing is
+      dropped unless a part replaces it; with shares alone the model is the unsplit one, its curve blocks cut into
+      pieces. parts_served(h) reports each part's demand served. None adds nothing.
     tariffs: {(stage, exporter, importer) or (stage, good, exporter, importer): rate or {year: rate}}, ad valorem
       on the traded good's embedded value (a good's own key over its stage's).
       None adds nothing.
+    freight: {(stage, exporter, importer) or (stage, good, exporter, importer): share or {year: share}}, the trade
+      cost on that arc as a share of the traded good's embedded value, in place of params' ship_value_share there (a
+      good's own key over its stage's; a year without a share keeps ship_value_share). None: ship_value_share on
+      every arc, as before.
     group_limits (unreleased): [(nodes, {year: ceiling})], a ceiling on the nodes' summed output that year (pooled
       nodes too, whose own capacity does not bind). None adds nothing.
     ramp (unreleased): [(nodes, {year: rise})], the nodes' summed output may grow by at most `rise` over the year
@@ -314,6 +330,15 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
       (init_cap by year, so it can retire) plus what was built and is still within params["build_life"] ({stage:
       years}, 25 where not given); otherwise (the default) last year's capacity plus this year's arrivals.
     route_share's shares may also be {region: share or {year: share}} (a region left out is not bounded).
+    import_cap: {(stage, good, exporter, importer): share or {year: share}}, buyers' rules: the importer's imports of
+      the good from that exporter (every route's arcs together) at most that share of the importer's final demand for
+      it (a year without a share is not bounded). exporter may be a tuple of regions, capped together. None: no bound,
+      as before.
+    params["short_last"]: True allows unmet demand in the last year too (a run that builds nothing); default False.
+    params["backlog"]: an order queue (needs shortage_mult). None (the default): unmet demand is lost. A dict: what
+      goes unmet in a year is still owed and joins the next year's demand, so short[...] is the queue at the year's
+      end, paying the shortage penalty once for each year it waits; every year may end with a queue (short_last is
+      implied). backlog["initial"]: {(good name, region): units owed at the first year's start}, {} for none.
     params["cap_max"]: {node: number or {year: number}}, a ceiling on a node's capacity (0.13.0). reserves' keys may be
       a tuple of nodes drawing on one deposit (a mine and its expansion), whose extraction is summed (0.13.0).
     Recipe and co-product coefficients may be numbers or {year: number} (intensities that change over time).
@@ -364,9 +389,15 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     if set(RSHARE) - set(nt["processes"]):
         raise ValueError(f"route_share: {sorted(set(RSHARE) - set(nt['processes']))} are not processes")
     XD = dict(extra_demand or {})                  # {(good, region, year): units} on top of final demand
+    DP = check_parts(demand_parts, GDS, R, Y)      # {(good, region, year): {part: spec}}
     TARIFFS = dict(tariffs or {})                  # {(stage, exporter, importer): ad valorem rate, or by year}
     if {k[0] for k in TARIFFS} - set(STG):
         raise ValueError(f"tariffs: stages {sorted({k[0] for k in TARIFFS} - set(STG))} are not the network's")
+    FREIGHT = dict(freight or {})                  # {(stage, exporter, importer): share of value, or by year}
+    if {k[0] for k in FREIGHT} - set(STG):
+        raise ValueError(f"freight: stages {sorted({k[0] for k in FREIGHT} - set(STG))} are not the network's")
+    if any(not 3 <= len(k) <= 4 for k in FREIGHT):
+        raise ValueError("freight: keys are (stage, exporter, importer) or (stage, good, exporter, importer)")
     BASE = {**nt.get("base", {}), **(base or {})}  # {good: spec}: bought at a price, no chain behind it
     if set(BASE) - set(GDS):
         raise ValueError(f"base: {sorted(set(BASE) - set(GDS))} are not goods of the network")
@@ -389,9 +420,19 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
         return 0.0
     cost = nt["cost"]
 
-    def final_demand(g, r, y):                     # a good's final demand, plus extra_demand
+    def final_demand(g, r, y):                     # a good's final demand, plus extra_demand (unsplit)
         d = nt["demand"].get((g, r, y), 0.0)
         return d + XD[g, r, y] if (g, r, y) in XD else d
+    part_fixed = {}                                # (good, region, year, part): its fixed demand, number or expression
+    for (g, r, y), parts in DP.items():
+        d = final_demand(g, r, y)
+        for q, spec in parts.items():
+            part_fixed[g, r, y, q] = spec["units"] if "units" in spec else spec["share"] * d
+
+    def region_demand(g, r, y):                    # the balance's final demand: unsplit, or its parts added up
+        if (g, r, y) not in DP:
+            return final_demand(g, r, y)
+        return sum((part_fixed[g, r, y, q] for q in DP[g, r, y]), 0.0)
 
     N = {s: [p + (r,) for p in nt["processes"] if p[0] == s for r in R] for s in STG}   # nodes, by stage
     ALL = [n for s in STG for n in N[s]]
@@ -457,10 +498,26 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
 
     bal_all, short_cap_all = {}, {}                # every good's balance and shortage cap, for price()
     # unmet demand, where it is consumed: final demand at the network's short_stages, each at most that demand.
-    # Not in the last year: capacity for it serves one year, so the horizon's end would read as a shortage.
+    # Not in the last year: capacity for it serves one year, so the horizon's end would read as a shortage; unless
+    # params["short_last"] (a run that builds nothing, such as a backcast, where the last year is like the others).
     short_stage = {name: st for st in nt["short_stages"] if st in STG for name in OUTT[st]}
-    short = ({(to, r, y): m.addVar() for to in short_stage for r in R for y in Y if y < max(Y)}
+    queue = p.get("backlog")                       # unmet orders carried to the next year (params["backlog"])
+    if queue is not None:
+        if not short_mult:
+            raise ValueError("backlog: needs params['shortage_mult'] (the cost of a year's wait)")
+        bad = [k for k in queue.get("initial", {}) if k[0] not in short_stage or k[1] not in R]
+        if bad:
+            raise ValueError(f"backlog: initial keys {bad} are not (a short_stages good, a region)")
+    short = ({(to, r, y): m.addVar() for to in short_stage for r in R for y in Y
+              if y < max(Y) or p.get("short_last", False) or queue is not None}
              if short_mult else {})
+
+    def owed(name, r, y):                          # orders carried into year y (params["backlog"])
+        if queue is None:
+            return 0.0
+        if y == min(Y):
+            return float(queue.get("initial", {}).get((name, r), 0.0))
+        return short.get((name, r, max(x for x in Y if x < y)), 0.0)
     eol_of = {}                                    # end-of-life good: the processes whose output retires into it
     for q, (eol, _) in LIFE.items():
         eol_of.setdefault(eol, []).append(q)
@@ -486,11 +543,19 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     dispose = set(nt.get("dispose", ())) | {g for g, _ in co_in}    # goods whose surplus may go unused
     retire = {}                                    # (eol good, region, year): expression, for route caps and results
     served = {}                                    # demand curves: (good, region, year, block) -> units taken
+    served_part = {}                               # demand parts: (good, region, year, block, part) -> units taken
     for (g, r, y), blocks in (demand_curve or {}).items():
         if g not in GDS or r not in R or y not in Y:
             raise ValueError(f"demand_curve: {(g, r, y)!r} is not a good, region and year of the model")
         for k, (size, _) in enumerate(blocks):
-            served[g, r, y, k] = m.addVar(ub=GRB.INFINITY if size is None else float(size))
+            v = served[g, r, y, k] = m.addVar(ub=GRB.INFINITY if size is None else float(size))
+            if (g, r, y) in DP:                    # the block cut into the parts' shares; units parts take none
+                for q, spec in DP[g, r, y].items():
+                    if "units" not in spec and spec.get("share", 0.0) > 0.0:
+                        served_part[g, r, y, k, q] = m.addVar(
+                            ub=GRB.INFINITY if size is None else spec["share"] * float(size))
+                m.addConstr(v == quicksum(served_part[g, r, y, k, q] for q in DP[g, r, y]
+                                          if (g, r, y, k, q) in served_part))
     served_at = {}
     for (g, r, y, k), v in served.items():
         served_at.setdefault((g, r, y), []).append(v)
@@ -514,7 +579,9 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
                     supply += buy[g, r, y]
                 use = (quicksum(flow[s][k, y] for n in makers[g, r] for k in t_out[s][n])
                        + quicksum(cons[n, g, y] for n in users[g, r]))
-                demand = final_demand(g, r, y)
+                demand = region_demand(g, r, y)
+                if short_stage.get(name) == s:
+                    demand = demand + owed(name, r, y)
                 use += demand
                 if (g, r, y) in served_at:
                     use += quicksum(served_at[g, r, y])
@@ -634,6 +701,15 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
             for y in Y:
                 m.addConstr(quicksum(stock[st, g, r, y] for g in OUTT[st] if (st, g, r, y) in stock) <= cap_s)
 
+    for (s, b, x, r), share in (import_cap or {}).items():   # buyers' rules: imports from x <= share x demand
+        xs = (x,) if isinstance(x, str) else tuple(x)
+        if s not in STG or not set(xs) <= set(R) - {r} or r not in R or b not in OUTT[s]:
+            raise ValueError(f"import_cap: {(s, b, x, r)} is not (a stage, its good, regions, another region)")
+        arcs = [k for k, a in enumerate(trade[s]) if a[-3] == b and a[-2] in xs and a[-1] == r]
+        for y in Y:
+            sh = share.get(y) if isinstance(share, dict) else share
+            if sh is not None and arcs:
+                m.addConstr(quicksum(flow[s][k, y] for k in arcs) <= float(sh) * region_demand((s, b), r, y))
     if no_transship:                               # rules of origin: exports of a good <= own production of it
         for s in STG:                              # (a base good: production plus what the region buys)
             for r in R:
@@ -663,7 +739,13 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
                 i, j = a[-2], a[-1]
                 if j != r:
                     continue
-                tot += quicksum((kappa * value(s, a, y) * w(y)) * flow[s][k, y] for y in Y)   # trade cost
+                fk = (s, a[-3], i, j) if (s, a[-3], i, j) in FREIGHT else (s, i, j)
+                if fk in FREIGHT:                  # the arc's own trade cost share, where given
+                    fv = FREIGHT[fk]
+                    sh = {y: (fv.get(y, kappa) if isinstance(fv, dict) else fv) for y in Y}
+                else:
+                    sh = {y: kappa for y in Y}
+                tot += quicksum((sh[y] * value(s, a, y) * w(y)) * flow[s][k, y] for y in Y)   # trade cost
                 tk = (s, a[-3], i, j) if (s, a[-3], i, j) in TARIFFS else (s, i, j)
                 if tk in TARIFFS:
                     tot += quicksum((by_year(TARIFFS[tk], y) * value(s, a, y) * w(y)) * flow[s][k, y]
@@ -740,8 +822,43 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
              ALL=ALL, short=short, stock=stock, cap=cap, newc=newc,
              hold_cost=hold_cost, net=nt, N=N, cons=cons, losses=LOSS, retire=retire,
              bal_all=bal_all, short_cap_all=short_cap_all, buy=buy, value=embedded, served=served,
-             curve_x=curve_x, weight=w)
+             curve_x=curve_x, weight=w, part_fixed=part_fixed, served_part=served_part)
     return obj, h
+
+
+def check_parts(demand_parts, goods, regions, years):
+    """build()'s demand_parts, checked: keys a good, region and year of the model; each part {"share": s},
+    {"units": q} or both, s in [0, 1]; a key's shares adding to one."""
+    out = {}
+    for key, parts in (demand_parts or {}).items():
+        if not (isinstance(key, tuple) and len(key) == 3 and key[0] in goods and key[1] in regions
+                and key[2] in years):
+            raise ValueError(f"demand_parts: {key!r} is not a good, region and year of the model")
+        if not isinstance(parts, dict) or not parts:
+            raise ValueError(f"demand_parts: {key!r} needs {{part: spec}}, one part at least")
+        for q, spec in parts.items():
+            if not isinstance(spec, dict) or not spec or set(spec) - {"share", "units"}:
+                raise ValueError(f"demand_parts: {key!r} part {q!r} takes a share, units or both, got {spec!r}")
+            if not 0.0 <= float(spec.get("share", 0.0)) <= 1.0:
+                raise ValueError(f"demand_parts: {key!r} part {q!r}'s share is not between 0 and 1")
+        tot = sum(float(spec.get("share", 0.0)) for spec in parts.values())
+        if abs(tot - 1.0) > 1e-9:
+            raise ValueError(f"demand_parts: {key!r}'s shares add to {tot!r}, not one; give the rest of the region's "
+                             "demand a part of its own")
+        out[key] = parts
+    return out
+
+
+def parts_served(h):
+    """{(good, region, year, part): demand served} after a solve with demand_parts: a part's fixed demand plus what
+    it takes from the demand curve. A region's parts add up to its whole final demand served. Unmet demand
+    (params["shortage_mult"]) is the region's, not split by part, so where some goes unmet this overstates it."""
+    def val(e):
+        return e.getValue() if hasattr(e, "getValue") else (e.X if hasattr(e, "VarName") else float(e))
+    out = {k: val(e) for k, e in h.get("part_fixed", {}).items()}
+    for (g, r, y, _, q), v in h.get("served_part", {}).items():
+        out[g, r, y, q] += v.X
+    return out
 
 
 def results(h, obj_val, want_duals=False):
@@ -756,6 +873,8 @@ def results(h, obj_val, want_duals=False):
     hc = h.get("hold_cost", 0)
     out["hold_cost"] = hc.getValue() if hasattr(hc, "getValue") else 0.0
     out["bought"] = {k: v.X for k, v in h.get("buy", {}).items() if v.X > 1e-9}   # (good, region, year): base goods
+    if h.get("part_fixed"):
+        out["served_parts"] = parts_served(h)      # (good, region, year, part): demand served
     out["stage_output"] = {}                       # (stage, region, year): output, every node summed
     for (n, y), v in prod.items():
         k = (n[0], n[-1], y); out["stage_output"][k] = out["stage_output"].get(k, 0.0) + v.X
@@ -931,7 +1050,7 @@ NET_BY_ITEM = ("mineral_of", "base", "history", "life", "reserves", "route_caps"
 NET_BY_STAGE = ("max_cap", "init_capacity", "scrap")   # keyed by a stage: the same in every network with the stage
 NET_STAGE_SETS = ("short_stages", "value_alone", "no_trade")
 OPTS_LISTS = ("cost_curve", "quad_cost", "pools", "group_limits", "ramp")
-OPTS_BY_ITEM = ("route_share", "demand_curve", "base", "life", "reserves")
+OPTS_BY_ITEM = ("route_share", "demand_curve", "base", "life", "reserves", "demand_parts")
 
 
 def _merge_order(lists, what):
@@ -1028,7 +1147,8 @@ def combine(parts, demand="sum"):
         if set(n) - known:
             raise ValueError(f"combine: network {i} has keys combine() does not merge: {sorted(set(n) - known)}")
     p_known = {"regions", "init_cap", "cap_max", "alpha_stage", "build_life"} | set(PARAMS_WHOLE)
-    o_known = {"limits", "stockpile", "losses", "lead", "extra_demand", "tariffs"} | set(OPTS_LISTS) | set(OPTS_BY_ITEM)
+    o_known = ({"limits", "stockpile", "losses", "lead", "extra_demand", "tariffs", "freight"} | set(OPTS_LISTS)
+               | set(OPTS_BY_ITEM))
     for i, (p, o) in enumerate(zip(prms, opts)):
         if set(p) - p_known:
             raise ValueError(f"combine: network {i}'s params have keys combine() does not merge: {sorted(set(p) - p_known)}")
@@ -1130,6 +1250,10 @@ def combine(parts, demand="sum"):
         sw = [{k: v for k, v in o.get("tariffs", {}).items() if len(k) == 3} for o in opts]
         gd = [{k: v for k, v in o.get("tariffs", {}).items() if len(k) == 4} for o in opts]
         opt["tariffs"] = {**_by_stage("tariffs", st, sw, lambda k: k[0]), **_union("tariffs", gd)}
+    if any("freight" in o for o in opts):          # the same rule as tariffs
+        sw = [{k: v for k, v in o.get("freight", {}).items() if len(k) == 3} for o in opts]
+        gd = [{k: v for k, v in o.get("freight", {}).items() if len(k) == 4} for o in opts]
+        opt["freight"] = {**_by_stage("freight", st, sw, lambda k: k[0]), **_union("freight", gd)}
     if any("extra_demand" in o for o in opts):
         xd = {}
         for o in opts:

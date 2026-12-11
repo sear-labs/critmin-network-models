@@ -1,0 +1,169 @@
+id,file,verdict,value_found,unit_found,location_found,std_ok,note
+X28,plants_mexico.csv,confirmed,286188866,USD primaryValue (fobvalue same),"Comtrade preview 2023 X, partner 842, cmd 850423",yes,"Matches exactly; netWgt 25,830,113.274 kg."
+X29,plants_mexico.csv,confirmed,691,items (qtyUnitCode 5; altQty 691),"Comtrade preview 2023 X, partner 842, cmd 850423",yes,Matches.
+X45,plants_mexico.csv,confirmed,465270068,USD primaryValue (fobvalue same),"Comtrade preview 2024 X, partner 842, cmd 850423",yes,"Matches; netWgt 36,989,424.233 kg."
+X46,plants_mexico.csv,confirmed,944,items (qtyUnitCode 5),"Comtrade preview 2024 X, partner 842, cmd 850423",yes,Matches.
+X59,plants_mexico.csv,confirmed,11080,USD/t (derived),Comtrade 2023 X 842 850423: value / netWgt,yes,"286,188,866 / 25,830.113 t = 11,079.7 -> 11,080. Inputs as stated."
+X66,plants_mexico.csv,confirmed,12578,USD/t (derived),Comtrade 2024 X 842 850423: value / netWgt,yes,"465,270,068 / 36,989.424 t = 12,578.5 -> 12,578. Inputs as stated."
+X81,plants_mexico.csv,confirmed,76352867,"USD primaryValue (fobvalue same, no CIF)","Comtrade preview 2023 M, partner 156, cmd 850423",yes,Matches; 202 items.
+X117,plants_mexico.csv,confirmed,"US$456M (of US$531M national, 2024)",USD,"Data Mexico product page, 'states with the most international sales' 2024",yes,Page text: Nuevo Leon (US$456M) top state 2024; national international sales 2024 US$531M; 456/531 = 0.86.
+X120,plants_mexico.csv,confirmed,Ex. (Imp.) / Ex. (Exp.),"tariff, unit Kg","LIGIE p. 548, 7225.11.01 'De grano orientado.'",yes,"No reform annotation on 7225.11.01, so Ex. throughout."
+X121,plants_mexico.csv,confirmed,Ex. before DOF 29-12-2025; now 35,tariff,"LIGIE p. 549, 7226.11.01",yes,"'Fraccion reformada DOF 29-12-2025 (antes Imp. Ex.)', current Imp. 35; so Ex. in 2023-2024 as stated."
+X123,plants_mexico.csv,confirmed,25 (from DOF 15-08-2023); 15 before; 35 from DOF 22-04-2024,percent ad valorem,"LIGIE p. 548, 7225.19.99 annotations",yes,"Annotations confirm 2022 Ex.->15, 2023 15->25, but also DOF 22-04-2024 (antes Imp. 25) -> 35. 25 applies only to late 2023 (15 for Jan-mid Aug 2023); do not carry 25 into 2024."
+X125,plants_mexico.csv,confirmed,5,"percent ad valorem (Imp.), unit Pza","LIGIE p. 702, 8504.21.99 'Los demas.'",yes,No reform annotation; 8504.22.01 also 5.
+X139,plants_mexico.csv,confirmed,"6,000 MVA",annual production capacity,VTC P1 flyer p. 1,yes,"'annual production capacity of 6,000 MVA'; 82,000 sq ft; built 1995; ISO 9001; address Ave. Homero #3307 is on p. 2."
+X148,plants_mexico.csv,confirmed,85 millones de dolares,USD,"Posta article text, published 13 Dec 2023",yes,'inversion adicional de 85 millones de dolares' for single-phase pad-mount line; new plant in Apodaca; build 2024 to June 2025; total >145M USD.
+X181,plants_mexico.csv,confirmed,313.0,miles de pesos corrientes per persona ocupada,"EAIM RR 90/25 p. 13, Cuadro 9",yes,Fabricacion de aparatos electricos 2023 = 313.0; note says total personnel incl. outsourced (confirmed).
+X182,plants_mexico.csv,confirmed,347.7,miles de pesos corrientes per persona ocupada,"EAIM RR 90/25 p. 13, Cuadro 9",yes,2024 = 347.7 (2024 figures preliminary per footnote).
+X190,plants_mexico.csv,confirmed,7.79,USD/h (derived),"EAIM p. 11 Cuadro 7 (197 097 persons), p. 12 Cuadro 8 (446 301 miles de horas), p. 13 Cuadro 9",yes,"313,000 / (446,301,000/197,097 = 2,264.4 h) = 138.23 MXN/h / 17.7334 = 7.795. FX 17.7334 = Fed G.5A 2023 MXN annual average (checked)."
+X198,plants_mexico.csv,confirmed,0.231,ratio (derived),X190 / BLS CES AHE all employees NAICS 335 (CEU3133500003) 2023 annual,yes,"BLS API now shows 2023 annual AHE 33.78 (row uses 33.77); 7.795/33.78 = 0.2308, still 0.231. Optionally update input to 33.78."
+X80,plants_mexico.csv,confirmed,214,items (qtyUnitCode 5),"Comtrade preview 2023 M, partner 0, cmd 850423",yes,"Matches; value 80,747,176 USD."
+X199,plants_mexico.csv,confirmed,0.228,ratio (derived),"EAIM p. 11-13 (2024: 193 329 persons, 444 005 miles h, 347.7) / BLS CEU3133500003 2024 annual",yes,"Mexico 2024: 347,700/2,296.6 h = 151.40 MXN/h / 18.3062 (Fed G.5A 2024) = 8.270; US 2024 AHE 36.31 (BLS API) -> 0.2278 = 0.228."
+X103,plants_mexico.csv,confirmed,15618109,USD primaryValue,"Comtrade preview 2024 M, partner 0, cmd 850422",yes,Matches.
+X115,plants_mexico.csv,confirmed,4201666,kg netWgt,"Comtrade preview 2024 M, partner 156, cmd 722611",yes,"Matches; value 9,155,844 USD as noted; 4,201.7 t."
+X153,plants_mexico.csv,confirmed,"seven manufacturing sites globally, including five in the U.S.",sites,GE Vernova FY2025 10-K p. 23,yes,"'approximately 10,000 global employees across seven manufacturing sites globally, including five in the U.S.'"
+X77,plants_mexico.csv,confirmed,1.000,fraction (derived),Comtrade 2024 X 850423 partner 0 vs partner 842,yes,"Both 465,270,068 USD."
+X178,plants_mexico.csv,confirmed,"93.8 (2025), 78.8 (2024)",USD million long-lived assets,"Worthington Steel FY2025 10-K, long-lived assets by geographic region table (just before Note 21)",yes,Mexico 93.8 / 78.8; excludes investment in affiliate and deferred tax assets.
+X177,plants_mexico.csv,confirmed,Mexico (4),manufacturing facilities,"Worthington Steel FY2025 10-K, Item 1 Business",yes,"'We operate 28 manufacturing facilities located in the U.S. (19), Canada (2), China, India, Germany, and Mexico (4).'"
+S1,goes_producers.csv,confirmed,263.7,万吨,Wangbian 2023 AR p. 23 (also p. 22),yes,'2023 年我国取向硅钢产量263.7 万吨，同比增量46.3 万吨，增长21%'.
+S6,goes_producers.csv,confirmed,295.2,万吨,Wangbian 2024 AR p. 18,yes,Text matches.
+S7,goes_producers.csv,confirmed,338,万吨,Wangbian 2024 AR p. 18,yes,'全国产能为338 万吨，环比增加64 万吨'.
+S8,goes_producers.csv,confirmed,274,万吨 (derived),Wangbian 2024 AR p. 18,yes,"338 - 64 = 274 万吨 = 2,740 kt."
+S10,goes_producers.csv,confirmed,0.873,fraction (derived),Wangbian 2024 AR p. 18,yes,295.2/338 = 0.8734.
+S28,goes_producers.csv,confirmed,33.2,万吨,Shougang 2024 board report p. 4,yes,'高磁感取向电工钢产量33.2 万吨，同比提高约11%'.
+S29,goes_producers.csv,confirmed,30.0,万吨,Shougang 2023 AR p. 12 (also p. 10 as 高磁感),yes,'其中取向电工钢产量30.0 万吨，同比增长46.3%'; p. 10 calls it 高磁感 30.0 万吨.
+S35,goes_producers.csv,confirmed,22,万吨/年 added,Baosteel 2024 AR p. 25,yes,'新增取向高牌号硅钢产能22 万吨/年，目前项目开展基础施工'.
+S42,goes_producers.csv,confirmed,18,万吨,Wangbian 2024 AR p. 13,yes,"Text matches; 2024 output 16.10 万吨, utilisation near 90%."
+S50,goes_producers.csv,confirmed,393 825,tonnes,"Reg. (EU) 2026/2133, Table 6 (after recital 51)",yes,2021 production capacity 393 825 t.
+S55,goes_producers.csv,confirmed,336 555,tonnes,"Reg. (EU) 2026/2133, Table 1 and Table 6",yes,2021 production 336 555 t; utilisation 85 %.
+S63,goes_producers.csv,confirmed,366 850,tonnes,"Reg. (EU) 2026/2133, unforeseen developments recital",yes,"'EU consumption, which amounted to 366 850 tonnes in the same year' (2024)."
+S67,goes_producers.csv,confirmed,600 000,tonnes overcapacity,"Reg. (EU) 2026/2133, unforeseen developments recital",yes,"'in 2024, China alone accounted for a GOES overcapacity of 600 000 tonnes (equivalent to 20 % of its total domestic demand)'."
+S78,goes_producers.csv,confirmed,[350 000-410 000],tonnes,"Reg. (EU) 2022/58, Japan spare-capacity recital",yes,"Value matches; RIP 1 Jul 2019-30 Jun 2020. Title nit: adopted 14 Jan 2022, published OJ L 10, 17.1.2022."
+S80,goes_producers.csv,confirmed,280 000,tonnes,"Reg. (EU) 2022/58, Korea recital",yes,"Estimated capacity 280 000 t, spare 24 000 t (facts available from review request). Same OJ date nit as S78."
+S81,goes_producers.csv,confirmed,265 000,tonnes,"Reg. (EU) 2022/58, USA recital",yes,"Estimated capacity 265 000 t, spare 77 000 t. Same OJ date nit as S78."
+S99,goes_producers.csv,confirmed,60 kt,kt capacity,"Aperam Timoteo page, Capacity panel",yes,'Electrical CR: Grain Oriented 60 kt / Non Grain Oriented 170 kt'.
+S102,goes_producers.csv,confirmed,"87,515.00",t,"Yunlu 2023 AR p. 32, production/sales table",yes,"Category is 非晶合金薄带及其制品 (ribbon and its products), sales 87,252.10 t, +22.74%."
+S95,goes_producers.csv,confirmed,50 percent,of total capacity,"thyssenkrupp press release 11 Dec 2025, body",yes,'Isbergues site will operate at just 50 percent of its total capacity for at least four months beginning in January.'
+S53,goes_producers.csv,confirmed,427 107,tonnes,"Reg. (EU) 2026/2133, Table 6",yes,2024 production capacity; utilisation 79 %.
+S106,goes_producers.csv,confirmed,10.5,万吨 annual design capacity,Yunlu 2025 AR p. 18,yes,'年设计产能达到10.5 万吨'.
+S5,goes_producers.csv,confirmed,27,producing companies,Wangbian 2023 AR p. 23,yes,'取向硅钢在产企业数量27 家（按生产法人口径），环比增加3 家，其中18 家产量上升'.
+S39,goes_producers.csv,confirmed,80,万吨,"Qianzhan 2025-06-08, development history",yes,'2018年，宝钢的取向硅钢总产能达到了80万吨'.
+S32,goes_producers.csv,confirmed,359,kt (derived),Shougang 2025 AR p. 10,yes,"'高磁感取向电工钢产量同比提高约8%', no tonnage printed; 332 x 1.08 = 358.6 -> 359."
+S38,goes_producers.csv,confirmed,2024 Q3,planned start,Baosteel 2023 AR p. 27,n/a,'宝山基地取向硅钢产品结构优化（二步）项目...计划2024 年三季度投运'. 100->116 万吨 is not on this page (Qianzhan prints it).
+S40,goes_producers.csv,confirmed,16,万吨 project size,"Qianzhan 2025-06-08, development history",yes,'2019年太钢16万吨高端冷轧取向硅钢项目开工'.
+A18,plants_allies.csv,confirmed,360대,"units (전력변압기, 최대생산능력)","II.3 다. 생산능력, 현대일렉트릭앤에너지시스템(주), 제5기",yes,"360대 in 제5기, 제4기, 제3기. Table names the company, not the Ulsan plant."
+A22,plants_allies.csv,confirmed,380대,units,"II.3 다. 생산능력, HD현대일렉트릭(주), 제9기",yes,제8기 and 제7기: 360대.
+A26,plants_allies.csv,confirmed,96.1%,"average utilisation, M/H","II.3 바. 당해 사업연도의 가동률, HD현대일렉트릭(주) row",yes,"2,523,000 available vs 2,424,000 actual M/H, as stated."
+A36,plants_allies.csv,confirmed,"7,646,580","KRW million, backlog at 2024.12.31 (consolidated)","II.4 다. 수주상황 1), 수주잔고",yes,At the company's assumed exchange rate. KRW 1363.4381 matches Fed G.5A 2024.
+A57,plants_allies.csv,confirmed,"490,712","USD thousand, 당기 매출액 2024","II.4 (3) 수주상황, HICO America Sales&Tech row",yes,"Backlog at 2024.12.31 was 2,029,760 thousand USD."
+A65,plants_allies.csv,confirmed,"220,000","KRW million, 변압기 capacity, 홍성","II.3 다.(1) 생산능력, 제17기",yes,"제16기 200,000; 제15기 180,000. Footnote on the 2nd plant (Oct 31) as quoted."
+A74,plants_allies.csv,confirmed,"33,368","EA, 변압기, 리액터 등, 안산공장, 2024",II.3 나.(1) 생산능력,yes,
+A89,plants_allies.csv,confirmed,"29,855","units (수량), 변압기, 대전공장, 제39기",II.3 다.(1) 생산능력,yes,"Value 125,901 KRW million, as stated. Basis: daily max x days/month x 12."
+A94,plants_allies.csv,confirmed,"29,174","units, 변압기 수출, 제39기",II.4 가. 매출실적 (천원),yes,"Export value 234,461,248 thousand KRW. The text names the US distribution-transformer market."
+A120,plants_allies.csv,confirmed,561,"台, 2290-0106-A, 2023年(CY)",実数表 row 2528,yes,
+A123,plants_allies.csv,confirmed,56,"台, 2290-0107-A, 2023年(CY)",実数表 row 2531,yes,
+A124,plants_allies.csv,confirmed,"16,122,380","kVA, 2290-0107-B 生産容量, 2023年(CY)",実数表 row 2532,yes,"16,122,380/56 = 287,900 kVA per unit."
+A149,plants_allies.csv,confirmed,"22,448 / 16,122,380","JPY million / kVA (0107-C, 0107-B)",実数表 rows 2532-2533,yes,1392.3 JPY/kVA; /140.5001 = 9.91 USD/kVA. JPY rate matches G.5A 2023.
+A161,plants_allies.csv,confirmed,115.3,index 2020=100 (Apr-Dec 2024; 116.4 Jan-Mar),"sheet 機械能力(1)IIP指数, row 非標準変圧器",yes,
+A171,plants_allies.csv,confirmed,3397,"p/st, PRODQNT, EU27_2020, 27114180, 2023","SDMX-CSV, last update 20/10/26",yes,"27114180 = liquid-dielectric >10 MVA, so the 'large power transformer' label is broad."
+A172,plants_allies.csv,confirmed,3153855699,"EUR, PRODVAL, EU27_2020, 27114180, 2023",SDMX-CSV,yes,"x1.0817 = 3,411,525,710."
+A242,plants_allies.csv,confirmed,761.9,"EUR million, order book at 31 Dec 2024","PDF p.68, end of note 32",yes,31 Dec 2023: EUR 585.4 million. x1.0820 (G.5A 2024) = 824.4M.
+A250,plants_allies.csv,confirmed,"23,600,000","kVA 產能, 變壓器, 112年(2023)",p.65 (五)最近二年度生產量值 (PDF p.69),yes,
+A252,plants_allies.csv,confirmed,"12,446,762","kVA 產量, 變壓器, 112年",p.65 (五) (PDF p.69),yes,"Production value 6,498,084 thousand NT$. 12,446,762/23,600,000 = 0.5274."
+A260,plants_allies.csv,confirmed,"4,600,364 / 5,009,726","NT$ thousand / kVA, 外銷 變壓器 112年",p.65 (六)最近二年度銷售量值 (PDF p.69),yes,NT$918.29/kVA; /31.1525 = 29.48 USD/kVA. 'Mainly to North America' is not on this page.
+A45,plants_allies.csv,confirmed,"2,179,863","KRW million capacity value, 제6기 (2023), combined Changwon/Nantong/Pune/Memphis","II.3 (4) 주요 제품 생산능력, FY2024 report",yes,"2024 (제7기) is 2,540,371. KRW 1306.7637 = G.5A 2023."
+A75,plants_allies.csv,confirmed,"35,431","EA, 변압기, 리액터 등, 안산공장, 2025","II.3 나.(1) 생산능력, FY2025 report",yes,"2024 is restated at 33,368, consistent with A74."
+A249,plants_allies.csv,confirmed,"23,500,000","kVA 產能, 變壓器, 111年(2022)",p.65 (五) (PDF p.69),yes,"2022 output was 10,200,978 kVA."
+A51,plants_allies.csv,confirmed,"1,636,051","KRW million, 중공업 수출, 제8기 (2025), separate basis",II.4 (1) 2) 별도기준 매출실적,yes,KRW 1421.3963 = G.5A 2025.
+A205,plants_allies.csv,confirmed,78504603,"EUR, PRODVAL, RO, 27114180, 2024",SDMX-CSV,yes,"x1.0820 = 84,941,980. RO has no 2023 PRODVAL."
+A232,plants_allies.csv,confirmed,804930000 / 532,"EUR / p/st, DE, 27114180, 2023","SDMX-CSV PRODVAL, PRODQNT",yes,"EUR 1,513,026 per unit x1.0817 = USD 1,636,641."
+A119,plants_allies.csv,confirmed,"13,610","JPY million, 2290-0105-C, 2023年(CY)",実数表 row 2527,yes,"/140.5001 = 96,868,258 USD."
+A197,plants_allies.csv,confirmed,60232049,"EUR, PRODVAL, HU, 27114180, 2023",SDMX-CSV,yes,"x1.0817 = 65,153,007."
+P23,policy_outside_us.csv,confirmed,0,"percent, MFN simple average, 1 line","WITS TRN 410/000, 722511, 2023",yes,
+P45,policy_outside_us.csv,confirmed,5,"percent, MFN simple average, 1 line","WITS TRN 356/000, 722511, 2023",yes,
+P56,policy_outside_us.csv,confirmed,14,"percent, MFN simple average, 1 line","WITS TRN 076/000, 722511, 2023 (NOMENCODE H5)",yes,
+P111,policy_outside_us.csv,confirmed,0.00%,"Third country duty, ERGA OMNES","XI commodities 7225110011/15/19/90, as_of 2023-07-01 and 2024-07-01",yes,"All four codes, both dates."
+P113,policy_outside_us.csv,confirmed,3.70%,"Third country duty, ERGA OMNES","XI 8504210000, both dates",yes,
+P122,policy_outside_us.csv,confirmed,0.00%,"Third country duty, ERGA OMNES","UK 7225110011/15/19/90, both dates",yes,
+P133,policy_outside_us.csv,confirmed,extended for five years; MIP; cap 21.5%-39%,rule,EC news 17 Jan 2022; XI measure dates 2022-01-18 to 2026-09-24,n/a,Quoted phrases appear in the news item.
+P135,policy_outside_us.csv,corrected,2043.00,"EUR/1000 kg minimum price (condition F), 7225110011 (<=0.9 W/kg)","XI 7225110011, Definitive anti-dumping duty, both dates",n/a,"MIP is right, but XI encodes it only for the named producers (C039-C044, C056). C999 'Other' pays a flat 36.6/39.0/22.5/21.6/22.0% (CN/JP/KR/RU/US). Change '(all companies)' to the named producers. Other grades: 1873 for 0.9-1.05 W/kg, 1536 for >1.05 W/kg."
+P138,policy_outside_us.csv,confirmed,21.50%,"% cap under condition F, additional code C039 (Baoshan)","XI 7225110011, CN C039, both dates",yes,China C999 flat rate is 36.6%.
+P150,policy_outside_us.csv,confirmed,no Annex IV quota for category 11,rule,"legislation.gov.uk Annex I (cat 11 = 7225 11 00, 7226 11 00), Annex IV, Art 1(1) '26 products categories'",n/a,"Caveat: this is the UK-retained text (EU law as at 31 Dec 2020), so it does not cover EU amendments in 2021-2024."
+P160,policy_outside_us.csv,confirmed,101%,"% of export price, exporters without normal values","CBSA measures in force, Duty liability, South Korea",yes,"Note fix: Iljin got normal values only in 2026-08 ('cooperative since 2026-08'), so for 2023-2024 the cooperating exporters were HD Hyundai, Hyosung and IEN Hanchang. Iljin paid 101%."
+P182,policy_outside_us.csv,confirmed,"100,000","MVA, Hyosung Changwon (parties' evidence)","SOR TR2023 ER, paras 47 and 69",yes,Year not stated. Para 47 does not say 'annual'.
+P183,policy_outside_us.csv,confirmed,"120,000","MVA annual capacity, HD Hyundai Ulsan (company brochure)","SOR TR2023 ER, para 69",yes,
+P188,policy_outside_us.csv,confirmed,25%,"surtax on value for duty, goods originating in China","SOR/2024-202 s.3.1, Schedule 2, s.5, RIAS",yes,"Schedule 2 lists 7225.11.00 and 7226.11.00. In force October 22, 2024. No 8504 item listed."
+P190,policy_outside_us.csv,confirmed,39.0%,"AD margin, JFE Steel","GTAI PDF p.1 section 2.A.i, from 23 July 2016",yes,The 2022 extension and the POSCO undertaking are not in this document (not checked).
+P197,policy_outside_us.csv,confirmed,BIS-marked IS 3024:2015 GOES or IS 648:2006 CRNO,mandatory CoC,"BIS CMD-2/G-99, 03 09 2020, p.2 para 1",n/a,"w.e.f. 16 September 2020, as stated."
+P200,policy_outside_us.csv,confirmed,prior permission for imports from 'prior reference' countries; testing in MoP-designated labs,rule,"MoP Order 25-11/6/2018-PG, 02/07/2020, p.1 directions (1)-(4)",n/a,The order does not define 'prior reference' countries ('as specified'). The land-border/China gloss is not from this page.
+P172,policy_outside_us.csv,confirmed,56.5,"% of apparent Canadian market, value, Canadian production, 2022","SOR TR2023 ER, Table 1 and para 31",yes,"Jan 2023: 54.7 / Korea 37.3 / others 8.0, as stated."
+P12,policy_outside_us.csv,confirmed,0,"percent, MFN simple average, 1 line","WITS TRN 392/000, 722511, 2023",yes,
+P74,policy_outside_us.csv,confirmed,3.70000004768372,"percent, MFN simple average, 1 line","WITS TRN 792/000, 850433, 2023",yes,
+P181,policy_outside_us.csv,confirmed,44.0,"% of apparent Canadian market, quantity, Canadian production, 2022","SOR TR2023 ER, Table 1 and para 31",yes,"Jan 2023: 30.0 / Korea 60.0 / others 10.0, as stated."
+P155,policy_outside_us.csv,corrected,restriction from 2023-04-21,"Restriction on entry into free circulation, RU","UK 7225110011, as_of 2023-07-01 (measure 2023-04-21 to 2023-12-10) and 2024-07-01 (from 2023-12-11)",n/a,Change the start to 2023-04-21. 2023-12-11 is only when the measure was reissued (GBSAN0001 exception added). The as_of 2023-07-01 data already shows RU restricted. Belarus from 2022-07-05 (S.I. 2022/748) is correct.
+P105,policy_outside_us.csv,confirmed,5,"percent, MFN simple average, 2 lines","WITS TRN 156/000, 850431, 2023",yes,
+P117,policy_outside_us.csv,confirmed,3.70%,"Third country duty, ERGA OMNES","XI 8504320090, both dates",yes,
+P68,policy_outside_us.csv,confirmed,6,"percent, MFN simple average, 1 line","WITS TRN 792/000, 722611, 2023",yes,
+W1,plants_row_china.csv,confirmed,4000,MVA,"p.3, About the company",yes,"'The company has capacity of 4000 MVA as on March 31, 2024' (DT 5-3,000 kVA, PT 3-15 MVA)"
+W16,plants_row_china.csv,confirmed,"9,684",MVA,p.3,yes,"'expansion of installed capacity to 12,000 MVA in FY26 (FY23-FY25: 9,684 MVA)'"
+W33,plants_row_china.csv,confirmed,"27,000",MVA p.a.,"PDF p.25, Plant: Moraiya",yes,"Moraiya, operational since 2010; LPT to 500 MVA 1200 kV"
+W34,plants_row_china.csv,confirmed,"12,000",MVA p.a.,"PDF p.25, Plant: Changodar",yes,"Changodar, operational since 1997"
+W36,plants_row_china.csv,confirmed,29118,MVA manufactured,"PDF p.93, MVA Production",yes,"Plant split 6382/21663/1073 as quoted; Odhav capacity 1,200 MVA p.a. (p.25) so 40,200 and 0.72 utilisation check out"
+W40,plants_row_china.csv,confirmed,16428,MVA (previous year production),PDF p.93; PDF p.17,yes,"p.17 MD letter: 'producing 29,118 MVA compared to 16,428 MVA in the previous year'"
+W55,plants_row_china.csv,confirmed,"14,000",MVA installed,PDF p.7,yes,"'four ... manufacturing facilities in Gujarat, with a total installed capacity of 14,000 MVA'"
+W57,plants_row_china.csv,confirmed,"15,460",MVA sales volume,"PDF p.23, Directors' report",yes,"Sales volume (not production), as the unit column says; prior year 13,070"
+W97,plants_row_china.csv,confirmed,will require prior permission of the Government of India,rule,"PDF p.1, para (3) (order of 02.07.2020)",n/a,"Text confirmed; the orders do not name China or Pakistan, only '""prior reference"" countries as specified'"
+W129,plants_row_china.csv,confirmed,"30,540.00",MVA annual installed capacity,"DRHP p.198 (PDF p.202), Vadod Unit",yes,"DRHP (Feb 2025) says Vadod is 'presently under construction'; July 2025 start is from the call, not the DRHP. 16,740+30,540=47,280 OK"
+W139,plants_row_china.csv,confirmed,2.69 亿kVA,100 million kVA,"PDF p.27, 产销量情况说明",yes,"报告期,公司变压器产品实现产量2.69 亿kVA"
+W140,plants_row_china.csv,confirmed,3.38 亿kVA,100 million kVA,"PDF p.27, 产销量情况说明 (also p.21)",yes,报告期，公司变压器产品实现产量3.38 亿kVA
+W150,plants_row_china.csv,confirmed,50.29,CNY/kVA (derived),"PDF p.25 (revenue 1,352,805.89 万元) and p.27 (2.69 亿kVA)",yes,"Arithmetic checks: 50.290 CNY/kVA, /6.729 = 7.4737. Revenue is on PDF p.25, not p.27. FX 6.729 not re-checked (FRED timed out)"
+W153,plants_row_china.csv,confirmed,87.47,% of product cost,"PDF p.28, 成本分析表",yes,"变压器产品 材料 1,358,929.85 万元, 87.47%"
+W172,plants_row_china.csv,confirmed,"16,071",万千伏安,"PDF p.16, 产销量情况分析表",yes,"生产量 16,071, +12.87%"
+W173,plants_row_china.csv,confirmed,"16,370",万千伏安 sold,"PDF p.16, 产销量情况分析表",yes,"销售量 16,370 (+8.83%); 库存量 765"
+W185,plants_row_china.csv,confirmed,34.06,CNY/kVA (derived),"PDF p.16 (revenue 5,575,646,251.55; sales 16,370 万kVA)",yes,"Arithmetic checks: 34.060 CNY/kVA, /6.729 = 5.0617. FX not re-checked (FRED timed out)"
+W277,plants_row_china.csv,confirmed,"200 GVA, 850 kV",Annually Capacity,"jshp.com home page, Quick Facts",yes,"'200 GVA, 850 kV Annually Capacity'; ~2,500 employees"
+W304,plants_row_china.csv,confirmed,24.996,Power/MVA (2024),PDF p.14 Production table,yes,Turkish thousands separator; 335 pieces
+W305,plants_row_china.csv,confirmed,31.572,Power/MVA (2025),PDF p.14 Production table,yes,474 pieces
+W308,plants_row_china.csv,confirmed,16.092,Distribution / MVA (2024),PDF p.14 Production table,yes,2025 20.059; pieces 19.184 / 22.593
+W325,plants_row_china.csv,confirmed,13.39,USD/kVA (derived),"p.41 ($369 mn power transformer revenue 2025) and p.30 (27,564 MVA power transformer sales 2025)",yes,"369/27,564 = 13.387. 27,564 is power-transformer sales (domestic 11,647 + international 15,917), not all products"
+W375,plants_row_china.csv,confirmed,63818310,USD (primaryValue = cifvalue),"Comtrade preview, reporter 842, partner 792, cmd 850423, 2023",yes,"qty 83 items; fobvalue 61,783,119"
+W403,plants_row_china.csv,confirmed,129042877,US$ FOB,"Comex Stat /general, export, NCM 85042300, country 249, 2023",yes,"metricKG 7,432,124; metricStatistic 47"
+W433,plants_row_china.csv,confirmed,"9,000.00",Manufacturing Capacity (MVA),PDF p.23 table 1.2.2.3; p.24,yes,Total utilization 78.63%; four plants in Bangpoo Industrial Estate
+W495,plants_row_china.csv,confirmed,"47,2",млн кВА (2020),"PDF p.135 (printed p.134), table 6.56",yes,"Трансформаторы электрические, млн кВА: 2020 47,2; 2021 49,0; 2022 68,7; 2023 71,4; 2024 84,0"
+W564,plants_row_china.csv,confirmed,11464816,USD (primaryValue = cifvalue),"Comtrade preview, reporter 842, partner 699, cmd 850421, 2023",yes,"fobvalue 11,090,260; qty 19,054"
+W574,plants_row_china.csv,confirmed,22243873,USD (primaryValue = cifvalue),"Comtrade preview, reporter 76, partner 0, cmd 850423, 2023",yes,"fobvalue 20,976,031; qty 20"
+W590,plants_row_china.csv,confirmed,7.92,USD/kVA (derived),"PDF p.161 (195,013.98 lakh) and p.93 (29118 MVA)",yes,"195,013.98 lakh / 29,118 MVA / 84.5555 = 7.921. FX 84.5555 not re-checked (FRED timed out)"
+W591,plants_row_china.csv,confirmed,14.80,USD/kVA (derived),"PDF p.23 (Rs 1,934.23 crore, 15,460 MVA); P&L PDF p.113 (1,93,423.03 lakh)",yes,"1,934.23 crore / 15,460 MVA / 84.5555 = 14.796. FX not re-checked"
+W447,plants_row_china.csv,confirmed,"34,000.00",thousand baht (USA revenue),PDF p.14 (printed p.10),n/a,"USA 0.00 in 2023 and 2024; 11.76% of international revenue (p.15). Revenue by market, not customs exports"
+W295,plants_row_china.csv,confirmed,around 60 percent,share of global production capacity,article body,yes,"Quote confirmed (Hao Yingjie, CEC). Live title reads '...Driven by Data Center Demand', not 'Computing Demand'; dated Dec 07 2026"
+W262,plants_row_china.csv,confirmed,16.10,万吨,"PDF p.13 (also p.9, p.28)",yes,"产量16.10 万吨，产能利用率近90%; 11.75 + 4.35; p.28 table gives 161,006 t"
+W458,plants_row_china.csv,confirmed,"258,561,291.30",Total employee remuneration (baht),PDF p.88 (also p.190-191),n/a,
+W169,plants_row_china.csv,confirmed,超过7.00 亿美元,USD (export contracts signed),"PDF p.12, 国际市场",yes,输变电、逆变器等产品出口签约超过7.00 亿美元
+W482,plants_row_china.csv,confirmed,"10,500",MVA (factory annual capacity),p.2,yes,"'our factory annual capacity is 10,500 MVA up to 400 MVA and 500kV production sizes'"
+W124,plants_row_china.csv,confirmed,720.00,MVA installed capacity,DRHP p.197 (PDF p.201); p.198,yes,Karnataka unit; utilisation 5.56% (40.00 MVA sales) in H1 FY25
+W113,plants_row_china.csv,confirmed,"4,131.00",MVA (Capacity Utilisation (sales)),DRHP p.197 (PDF p.201),yes,"Six months to 30 Sep 2024, sales basis, against annual installed 9,360; 44.14%. Basis is sales, not production"
+U1,us_plants_freight.csv,confirmed,"24,000",MVA/Yr.,p.5 KEY FIGURES (also p.11),yes,"GEORGIA 24,000 / 500 kV / 1675 BIL"
+U5,us_plants_freight.csv,confirmed,"67,000",MVA ANNUAL CAPACITY,p.1,yes,"'Virginia Transformer, with a capacity of 67,000 MVA...'"
+U9,us_plants_freight.csv,confirmed,105,transformers per year,article body,yes,'from 70 transformers when it was established to 105 today'; dated 2026-08-02
+U16,us_plants_freight.csv,confirmed,130,units a year,article body,yes,'to more than 250 units - from the current 130 - before 2027'
+U26,us_plants_freight.csv,confirmed,324 - 692,LPT units per year (2025-2026),PDF p.20 table,yes,397-765 (2027-2029); 413-781 (2030-2035); slide 10: 325-700
+U31,us_plants_freight.csv,confirmed,"approximately 450,000",transformers annually,ch.3 p.3-18 (PDF p.68),yes,No year stated ('annually'); 2022 is an inference
+U32,us_plants_freight.csv,confirmed,about 20 percent,of liquid immersed DT market,ch.3 p.3-18 (PDF p.68),yes,
+U33,us_plants_freight.csv,confirmed,"650,000",transformers in 2023,ch.3 p.3-18 (PDF p.68),yes,Also 'an estimated 1 million transformers in 2024'
+U35,us_plants_freight.csv,confirmed,"2,250,000",units per year (derived),derived from U31-U32,yes,"450,000/0.20 = 2.25 million; inputs as stated"
+U48,us_plants_freight.csv,confirmed,"approximately 600,000",dry-type units (2021),ch.3 p.3-23 (PDF p.73),yes,
+U58,us_plants_freight.csv,confirmed,approximately three to 20 percent,of total cost of an LPT,PDF p.18,yes,Cites footnote 40 (USITC)
+U71,us_plants_freight.csv,confirmed,$3.10,per mile,p.2,n/a,"Texas-Mexico border, 501-1,500 miles; up 1% q/q, down 18% y/y"
+U81,us_plants_freight.csv,confirmed,$0.28,per pound,ch.5 p.5-49 (PDF p.198),yes,"0.28 x 2,204.62 = 617.29"
+U126,us_plants_freight.csv,confirmed,cif 1926786919; fob 1866454690,USD,"Comtrade preview, 842/0/850423/M/2023",yes,(cif-fob)/fob = 0.03232
+U128,us_plants_freight.csv,confirmed,cif 502445390; fob 502008305,USD,"Comtrade preview, 842/484/850423/M/2023",yes,0.00087
+U132,us_plants_freight.csv,confirmed,cif 194044139; fob 187024878,USD,"Comtrade preview, 842/410/850423/M/2023",yes,0.03753
+U159,us_plants_freight.csv,confirmed,cif 2978309170; fob 2895380654,USD,"Comtrade preview, 842/0/850423/M/2024",yes,0.02864
+U66,us_plants_freight.csv,confirmed,$60,USD per permit,"web page, Fees & Payment Information",yes,'The permit fee is $60... a $375 highway maintenance fee and the applicable vehicle supervision fee'
+U110,us_plants_freight.csv,confirmed,cif 89349614; fob 88927534,USD,"Comtrade preview, 842/124/850422/M/2023",yes,0.00475
+U92,us_plants_freight.csv,confirmed,cif 129178892; fob 125391376,USD,"Comtrade preview, 842/76/850421/M/2023",yes,0.03021
+U13,us_plants_freight.csv,confirmed,around 110,ultra-high voltage units a year,article body,yes,'from around 110 ultra-high voltage units to 150'; dated 2025-08-26
+U19,us_plants_freight.csv,confirmed,$45 million,"USD (acquisition, 2020)",article body,yes,'acquired the Memphis plant from ... Mitsubishi Electric Power Products for $45 million in 2020'
+U165,us_plants_freight.csv,confirmed,cif 281801398; fob 267540956,USD,"Comtrade preview, 842/76/850423/M/2024",yes,0.05330
+U55,us_plants_freight.csv,confirmed,220,units annually (before expansion),article body,yes,'from 220 to 420 units annually'; dated 2026-03-20
+U4,us_plants_freight.csv,confirmed,"6,000",MVA/Yr.,p.5 KEY FIGURES,yes,"CHIHUAHUA - P1 6,000 / 115 kV / 350 BIL"
