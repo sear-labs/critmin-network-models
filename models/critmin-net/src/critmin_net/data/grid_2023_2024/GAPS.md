@@ -169,8 +169,8 @@ transformer fleets with generation capacity (`installed_fleet_major.csv`, `insta
 
 - **Taiwan's distribution capacity:** Fortune's capacity (23.6 GVA in 2023) lumps distribution and power units, and its
   FY2024 and FY2025 reports drop the production tables; Allis gives units only, Shihlin and Tatung segments only;
-  MOEA's product statistics refuse automated access. So Taiwan's distribution plants are not in the allies'
-  distribution capacity (Fortune's is all in the large units), against 0.08 of US distribution imports observed.
+  MOEA's product statistics refuse automated access. Stand-ins: Fortune's split from its 2023 unit plan and kVA sold
+  at mean sizes (5% distribution), and Taiwan's other makers from Fortune's share of Taiwan's output value by class.
 - **Canada's distribution output:** only Cam Tran's lifetime count (J101) and Pioneer Granby's units (E36) are
   published; Carte, PTI, CES and Siemens Energy Trois-Rivieres give none.
 - **Brazil:** no capacity by plant for WEG's transformer plants, Romagnole, Comtrafo, Trael or Itaipu, and no

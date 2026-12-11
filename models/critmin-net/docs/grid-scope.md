@@ -480,6 +480,31 @@ left the listed plants free for US buyers. And the observed shares it was compar
 - US distribution plants make less than observed (import share 0.34 against 0.275), because Colombia's capacity is
   all counted as qualified (an upper bound: 69% of its 2024 distribution sales were exported, J66).
 
+**Refined the same day: Taiwan's distribution plants and Colombia's exporters.**
+- **Fortune split by class.** Its 2023 plan of 15,200 units (J22) against the 12.8 GVA it sold (A257, A259), at the
+  US mean distribution size (42.86 kVA) and the 10-100 MVA mean for power units, puts 5% of its kVA in distribution:
+  1.2 GVA, qualified (its US pole and pad-mount units meet DOE's efficiency and IEEE C57.12, J30-J32).
+- **Taiwan's other makers** (Shihlin, Tatung, Chung-Hsin, Allis: no kVA published) from Fortune's share of Taiwan's
+  output value: distribution 22% (2023) and 30% (2024), power 45% and 60% (J7, J9, J12, A261). Taiwan's capacity is
+  3.9 GVA of distribution units and 22 GVA of large units; only Fortune's part is qualified. The default run moves to
+  $64,494M.
+- **Colombia's qualified part** is now the share of each class its plants exported in 2022 (DANE: 41% of distribution
+  and 71% of power-transformer sales; J60, J70), the year before the backcast, instead of all its capacity: the
+  exporters are the plants building to foreign buyers' standards.
+
+| Share of US imports, 2024 (queue and buyers' rules) | Before | Refined | Observed |
+|---|---|---|---|
+| Distribution: Mexico / allies / rest of the world | 0.47 / 0.30 / 0.24 | 0.54 / 0.35 / 0.11 | 0.31 / 0.49 / 0.17 |
+| Large units: Mexico / allies / rest of the world | 0.26 / 0.55 / 0.19 | 0.26 / 0.56 / 0.18 | 0.24 / 0.56 / 0.17 |
+| US import share, distribution / large | 0.34 / 0.74 | 0.31 / 0.74 | 0.275 / 0.80 |
+| US orders owed at the year's end, GVA | 302 | 313 | not measured |
+
+- Large units match by origin within 0.02.
+- Distribution's remaining miss is Mexico against the allies, and it is cost, not capacity: Korea's qualified makers
+  have room, but Mexico's units reach US buyers cheaper in the model, while observed Korea supplies 0.31 of US
+  distribution imports. Mexico's capacity is all counted as qualified (an upper bound), and nothing in the model
+  prices what buyers value beyond cost and wait (supplier relationships, US-standard product ranges by maker).
+
 ## Decisions
 
 - Grid equipment as separate chains on one engine, coupled by fixed demand and iterated; transformers first;

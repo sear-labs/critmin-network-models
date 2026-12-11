@@ -108,10 +108,14 @@ version and says why here.
   allies' capacity, and Colombia's plants (DANE) are named in the rest of the world's, all qualified. With
   qualification, the queue and buyers' rules, US large-unit imports by origin match within 0.03 (the allies 0.55
   against 0.56); distribution does not yet (the allies 0.30 against 0.49, the rest of the world 0.24 against 0.17), and
-  Taiwan's distribution capacity is still missing. A hold from the makers' own 2022 sales by destination and Brazil as
+  Taiwan's distribution capacity was missing (refined below). A hold from the makers' own 2022 sales by destination and Brazil as
   qualified for distribution were tried and not used (`docs/grid-scope.md`). A sixth collection:
   `plants_distribution.csv` (111 rows, ids J) and `makers_destinations.csv` (269, O), with `verification_7.csv`
   (58 checked, 57 confirmed, 1 corrected).
+  Refined the same day: Fortune split by class from its unit plan and kVA sold (5% distribution), Taiwan's other
+  makers from Fortune's share of Taiwan's output by class, and Colombia's qualified part as the share its plants
+  exported in 2022 (DANE). US imports by origin: large units within 0.02 of observed; distribution the allies 0.35
+  (0.49 observed), Mexico 0.54 (0.31), the rest of the world 0.11 (0.17). Default backcast $64,494M.
 
 ## 0.18.0 (2026-12-05)
 

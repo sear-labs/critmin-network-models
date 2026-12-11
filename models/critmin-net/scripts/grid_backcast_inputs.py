@@ -636,7 +636,20 @@ for y in YRS:
     eu = {b: v(EUV[y][b]) / jv[b] for b in JB}
     krd = v(KIND[y]) / jv["distribution"]
     kor = sum(v(i) for i in ("P182", "P183", "P184", "P185"))
-    fortune = v("A250") / 1000
+    # Taiwan: Fortune's capacity (A250) lumps distribution and power units. Its plan for 2023, 15,200 units (J22),
+    # against the 12.8 GVA it sold in 2023 (A257, A259): at the US mean in-service distribution size, 42.86 kVA (M1,
+    # M2), and the 10-100 MVA mean for power units, units P and D solve P + D = 15,200 and P x 31.6 + D x 0.043 =
+    # 12,792 MVA, so distribution is D x 0.043 / 12,792 of its kVA. Taiwan's other makers (Shihlin, Tatung, Chung-Hsin,
+    # Allis: no kVA published) from Fortune's share of Taiwan's output value by class (distribution J7, J9; power
+    # J12, A261's note): Taiwan's capacity = Fortune's / its share.
+    sold23 = v("A257") + v("A259")
+    p_units = (sold23 - v("J22") * 3000 / 70 / 1000) / (mpt_mva - 3000 / 70 / 1000)
+    fd_sh = (v("J22") - p_units) * 3000 / 70 / 1000 / sold23
+    fortune_all = v("A250") / 1000
+    fortune_d, fortune = fortune_all * fd_sh, fortune_all * (1 - fd_sh)
+    tw_dsh = v("J7" if y == 2023 else "J9")
+    tw_lsh = float(re.search(r"電力變壓器佔國內產值([0-9]+)%", rows.loc["J12" if y == 2023 else "A261", "note"]).group(1)) / 100
+    tw_d, tw_l = fortune_d / tw_dsh, fortune / tw_lsh
     al_d = (jp["distribution"] + eu["distribution"] + krd) / u_al / 1000
     al_p = (jp["padmount"] + eu["padmount"]) / u_al / 1000
     # Canada (not in METI, PRODCOM or KOSIS): its large-unit plants' published output, units at the demand rules'
@@ -644,7 +657,7 @@ for y in YRS:
     # Transformer 500 since 1981 (E51, to 2019: 39 years), Delta Star North's Hydro-Quebec contract 50 over 7 years
     # (E35, a floor for the plant). A lower bound: no plant publishes 2023-2024 output in MVA.
     can_l = (v("E13") * lpt_kva + (v("E51") / 39 + v("E35") / 7) * mpt_mva) / u_al / 1000
-    al_l = (jp["large"] + eu["large"]) / u_al / 1000 + kor + fortune + can_l
+    al_l = (jp["large"] + eu["large"]) / u_al / 1000 + kor + tw_l + can_l
     # Canada's distribution plants, a lower bound as for its large units: Cam Tran, the largest, made a million units
     # in 1982-2023 (J101: 24,400 a year) at the US mean in-service size, 42.86 kVA (M1, M2); Pioneer Granby 1,200
     # three-phase pad-mounts a year before its expansion (E36: 2,400 after it, 'about 100 a month' before) at the
@@ -652,15 +665,15 @@ for y in YRS:
     # publish no output.
     can_d = v("J101") / 41 * (3000 / 70) / u_al / 1e6
     can_p = v("E36") / 2 * math.sqrt(75 * 2500) / u_al / 1e6
-    al_d, al_p = al_d + can_d, al_p + can_p
+    al_d, al_p = al_d + can_d + tw_d, al_p + can_p
     big = DEM[y]["ALLY"]["substation"] + DEM[y]["ALLY"]["gsu"]
     CAP[y]["ALLY"] = dict(distribution=al_d, padmount=al_p, substation=al_l * DEM[y]["ALLY"]["substation"] / big,
                           gsu=al_l * DEM[y]["ALLY"]["gsu"] / big, reactor=al_l * DEM[y]["ALLY"]["reactor"] / big)
     jvs = ", ".join(f"{b} {jv[b]:,.0f}" for b in JB)
-    alids = ";".join(JB["distribution"] + JB["padmount"] + JB["large"]) + ";" + ";".join(EUV[y].values()) + f";{KIND[y]};P182;P183;P184;P185;A250;E13;E51;E35;" + ids_al
+    alids = ";".join(JB["distribution"] + JB["padmount"] + JB["large"]) + ";" + ";".join(EUV[y].values()) + f";{KIND[y]};P182;P183;P184;P185;A250;A257;A259;J22;J7;J9;J12;A261;J101;E36;E13;E51;E35;" + ids_al
     for c in CLS:
         CAPNOTE["ALLY", c, y] = ("derived", alids,
-            f"Output over utilisation {u_al:.3f} (median of Korea's makers and Fortune, {y}). Japan (METI) {jp['distribution']:,.0f} / {jp['padmount']:,.0f} / {jp['large']:,.0f} MVA by band (standard and moulded; non-standard to 10 MVA; 10 MVA and over); EU (PRODCOM, <=650 kVA / 650 kVA-10 MVA / >10 MVA) value at Japan's value per MVA of the band ({jvs} USD/MVA) = {eu['distribution']:,.0f} / {eu['padmount']:,.0f} / {eu['large']:,.0f} MVA; Korea's general industrial transformers (KOSIS value, {KIND[y]}) at Japan's distribution value = {krd:,.0f} MVA (distribution). Distribution adds Canada's Cam Tran (J101) and pad-mounts Pioneer Granby (E36), {can_d:,.2f} and {can_p:,.2f} GVA. Large units add Korea's four makers' capacity {kor:,.0f} GVA (P182-P185), Fortune {fortune:,.1f} GVA (A250) and Canada's large-unit plants {can_l:,.1f} GVA (Varennes 45 units a year E13, Northern Transformer E51 and Delta Star North E35, at the demand rules' mean sizes, over utilisation: a lower bound). Large split substation:step-up by ALLY demand, reactors with them. Not measured: Korea's utility distribution transformers, Canada, the UK (small; its >10 MVA output is 0), Australia, Taiwan beyond Fortune: a lower bound. EU MVA at Japan's 2023-24 prices (a weak yen): at higher EU prices the EU's MVA would be lower.")
+            f"Output over utilisation {u_al:.3f} (median of Korea's makers and Fortune, {y}). Japan (METI) {jp['distribution']:,.0f} / {jp['padmount']:,.0f} / {jp['large']:,.0f} MVA by band (standard and moulded; non-standard to 10 MVA; 10 MVA and over); EU (PRODCOM, <=650 kVA / 650 kVA-10 MVA / >10 MVA) value at Japan's value per MVA of the band ({jvs} USD/MVA) = {eu['distribution']:,.0f} / {eu['padmount']:,.0f} / {eu['large']:,.0f} MVA; Korea's general industrial transformers (KOSIS value, {KIND[y]}) at Japan's distribution value = {krd:,.0f} MVA (distribution). Distribution adds Canada's Cam Tran (J101) and pad-mounts Pioneer Granby (E36), {can_d:,.2f} and {can_p:,.2f} GVA, and Taiwan's {tw_d:,.1f} GVA (Fortune's distribution part {fortune_d:,.2f} GVA, {fd_sh:.3f} of its capacity by its 2023 units and kVA, J22, A257, A259, over its {tw_dsh:.2f} of Taiwan's distribution output, J7/J9). Large units add Korea's four makers' capacity {kor:,.0f} GVA (P182-P185), Taiwan's {tw_l:,.1f} GVA (Fortune's power part {fortune:,.1f} GVA, A250, over its {tw_lsh:.2f} of Taiwan's power output, J12/A261) and Canada's large-unit plants {can_l:,.1f} GVA (Varennes 45 units a year E13, Northern Transformer E51 and Delta Star North E35, at the demand rules' mean sizes, over utilisation: a lower bound). Large split substation:step-up by ALLY demand, reactors with them. Not measured: Korea's utility distribution transformers, Canada, the UK (small; its >10 MVA output is 0), Australia, Taiwan beyond Fortune: a lower bound. EU MVA at Japan's 2023-24 prices (a weak yen): at higher EU prices the EU's MVA would be lower.")
     # China: national output over its makers' utilisation (Sanbian, JSHP, TBEA), split by China's demand
     cn_out = v("T485" if y == 2023 else "T486")
     CAP[y]["CHN"] = by_dem("CHN", cn_out / u_cn)
@@ -698,7 +711,8 @@ for y in YRS:
         CAPNOTE["ROW", c, y] = ("derived", "T489;" + ("W498" if y == 2023 else "W499") + ";" + ("N803" if y == 2023 else "N828") + ";" + ("J62;J71" if y == 2023 else "J65;J73") + ";W342;W343;W355;W363;W365;" + ids_ro,
             f"India about 400 GVA (T489, SECONDARY, 300 makers organised and not, 2025) + Russia's output {rus:,.1f} GVA (Rosstat) and Brazil's liquid transformers USD {v('N803' if y == 2023 else 'N828')/1e9:.2f}bn (IBGE) at the model's value per MVA ({vb:,.0f} USD/MVA) = {bra:,.1f} GVA, both over utilisation {u_ro:.3f} (median of India's makers and Tirathai, FY2023-24 and FY2024-25) + Colombia's output (DANE: distribution USD {v('J62' if y == 2023 else 'J65')/1e6:,.0f}M and power USD {col_lv/1e6:,.0f}M, J62/J65, J71/J73, at the model's values per MVA) {col_d:,.1f} + {col_l:,.1f} GVA over the same utilisation + Turkey's plants {tur:,.0f} GVA (Astor 32 power and 30 distribution, Europower 32, GE Gebze 40 in 2017, BEST 50 in 2017: W342, W343, W355, W363, W365; years 2017-2026) + the rest of non-India demand made locally {rest:,.1f} GVA / utilisation = {rowcap:,.0f} GVA, split by ROW demand. Not measured: the Middle East, South-East Asia, Africa, the rest of Latin America, Vietnam, Iran, Ukraine (their demand is the 'rest').")
     COMP[y] = dict(jv=jv, u_al=u_al, al_d=al_d, al_p=al_p, al_l=al_l, bra=bra, u_ro=u_ro, rowcap=rowcap, can_l=can_l,
-                   jp=jp, eu=eu, krd=krd, kor=kor, fortune=fortune, can_d=can_d, can_p=can_p, col_d=col_d, col_l=col_l)
+                   jp=jp, eu=eu, krd=krd, kor=kor, fortune=fortune, can_d=can_d, can_p=can_p, col_d=col_d, col_l=col_l,
+                   fortune_d=fortune_d, tw_d=tw_d, tw_l=tw_l, fd_sh=fd_sh, tw_dsh=tw_dsh, tw_lsh=tw_lsh)
     notes = dict(
         distribution=("T226;M1;M2", f"Floor: 2019 liquid DT sales 'more than a million' units (T226) x 42.86 kVA mean in-service size (3.0 TVA / 70 million units, midpoints of M2, M1) = {dist_cap_us*1000:,.0f} MVA. Held for 2023-24 (no MVA for later expansions). Likely 20-40% low: ERMCO alone made >494,000 units/yr in 2024 (T342)."),
         padmount=("T226;M1;M2;M38;M39;T262", f"Stand-in: padmount demand x (US distribution capacity / US 2019 distribution demand {dist19*1000:,.0f} MVA) = x {dist_cap_us/dist19:.3f}; no row gives plant pad-mount output (Prolec Shreveport >1,500 units/yr, T309, is one line)."),
@@ -844,7 +858,7 @@ for y in YRS:
     # (capacity, listed capacity) by country, GVA: large units (split over the classes as the allies' capacity is),
     # distribution (Korea's KOSIS output over utilisation; Sanil and Jeryong listed)
     CAPK = {"South Korea": dict(large=(c_["kor"], c_["kor"]), distribution=(krd_cap, min(krd_cap, sanil_ + jery_))),
-            "Taiwan (China)": dict(large=(c_["fortune"], c_["fortune"])),
+            "Taiwan (China)": dict(large=(c_["tw_l"], c_["fortune"]), distribution=(c_["tw_d"], c_["fortune_d"])),
             "EU": dict(large=(c_["eu"]["large"] / u / 1000, eu_l_))}
     for c in CLS:
         held, parts = 0.0, []
@@ -870,14 +884,18 @@ for y in YRS:
     jvd = c_["jv"]["distribution"]
     sanil = 334000e6 / KRW[2024] / jvd / c_["u_al"] / 1e3        # GVA of capacity: 2024 sales (Q141's note) for both years
     jeryong = (262700e6 if y == 2024 else 183900e6) / KRW[y] / jvd / c_["u_al"] / 1e3
-    q_al_d = (sanil + jeryong + c_["can_d"] + c_["can_p"]) / (c_["al_d"] + c_["al_p"])
+    q_al_d = (sanil + jeryong + c_["can_d"] + c_["can_p"] + c_["fortune_d"]) / (c_["al_d"] + c_["al_p"])
     bra_cap = c_["bra"] / c_["u_ro"]
-    col_dc, col_lc = c_["col_d"] / c_["u_ro"], c_["col_l"] / c_["u_ro"]
+    def exp_sh(i):
+        a, b = re.search(r"Export share of sales value ([0-9]+)/([0-9]+)", rows.loc[i, "note"]).groups()
+        return float(a) / float(b)
+    xd, xl = exp_sh("J60"), exp_sh("J70")                              # 2022: the year before the backcast
+    col_dc, col_lc = c_["col_d"] / c_["u_ro"] * xd, c_["col_l"] / c_["u_ro"] * xl
     q_ro_l = (bra_cap + col_lc) / c_["rowcap"]
     dp = CAP[y]["ROW"]["distribution"] + CAP[y]["ROW"]["padmount"]
     q_ro_d = col_dc / dp
     kor_l = sum(v(i) for i in ("P182", "P183", "P184", "P185"))       # Korea's four makers, all on US lists
-    fort_l = v("A250") / 1000                                         # Fortune (Taiwan), on US lists
+    fort_l = c_["fortune"]                                            # Fortune's power part (Taiwan), on US lists
     eu_l = ((v("K77") + v("K86")) * lpt_kva + v("K124") * mpt_mva) / 1000 / c_["u_al"]   # listed EU plants with output
     q_al_l = (kor_l + fort_l + eu_l + c_["can_l"]) / c_["al_l"]
     q_al_l0, q_al_d0 = q_al_l, q_al_d
@@ -907,7 +925,7 @@ for y in YRS:
              "ALLY": ((q_al_l, "derived", QLIST + ";Q98;Q122;Q124;Q132;Q138;P182;P183;P184;P185;A250;K77;K86;K124;" + HOLD_IDS,
                        f"Capacity at allied plants on US lists, where a number is published: Korea's four makers {kor_l:,.0f} GVA "
                        f"(P182-P185; HICO Changwon, HD Hyundai Ulsan on lists Q39, Q42, Q47, T512; LS Electric Q132; Iljin "
-                       f"Q138; Korean makers qualified with 10 of 17 US buyers, Q98), Fortune {fort_l:,.1f} GVA (A250; Q45, "
+                       f"Q138; Korean makers qualified with 10 of 17 US buyers, Q98), Fortune's power part {fort_l:,.1f} GVA (A250; Q45, "
                        f"Q47), and the listed EU plants with output: Siemens Energy Weiz 150 large units a year (K77, 2017) "
                        f"and Linz 120 (K86, 2020) at the large-unit mean {lpt_kva:.1f} MVA, SGB Regensburg 300 medium units "
                        f"(K124, 2022) at {mpt_mva:.1f} MVA, over utilisation {c_['u_al']:.3f} = {eu_l:,.1f} GVA; Canada's plants "
@@ -921,28 +939,30 @@ for y in YRS:
                        f"65.7% to the US, Q141; also 2023) and Jeryong (KRW {262.7 if y == 2024 else 183.9:.1f}bn, in the US market, "
                        f"Q143), at Japan's distribution value per MVA ({jvd:,.0f} USD) over utilisation {c_['u_al']:.3f} = "
                        f"{sanil + jeryong:,.1f} GVA, and Canada's plants (Cam Tran, Pioneer Granby, as in the capacity rows: Q24, Q26, "
-                       f"Q52) {c_['can_d'] + c_['can_p']:,.2f} GVA, over the allies' distribution and pad-mount capacity "
+                       f"Q52) {c_['can_d'] + c_['can_p']:,.2f} GVA, and Fortune's distribution part {c_['fortune_d']:,.2f} GVA (its US "
+                       f"pole and pad-mount units meet DOE's efficiency and IEEE C57.12, J30-J32), over the allies' distribution and pad-mount capacity "
                        f"{c_['al_d'] + c_['al_p']:,.1f} GVA = {q_al_d:.3f}. No EU or Japanese distribution plant is among DOE's "
                        f"majors' plants or on the RUS lists (Q24-Q27, Q50, Q51). Canada's plants (Hammond, Hitachi and ERMCO in "
                        f"Quebec, Powersmiths, Cam Tran: Q24, Q26, Q52) are qualified; only Cam Tran's and Pioneer Granby's output is "
-                       f"published, so US-serving capacity is understated. Taiwan's distribution plants are not counted: "
-                       f"Fortune's capacity (all in the large units) is not split by class (J9, J10: 30% of Taiwan's "
-                       f"distribution output, over 70% of its exports) and Allis gives units only (J37)." + hold_txt)),
-             "ROW": ((q_ro_l, "derived", QLIST + ";Q48;J85;J97;" + ("N803;J71" if y == 2023 else "N828;J73"),
+                       f"published, so US-serving capacity is understated. Taiwan's other distribution makers are not listed "
+                       f"(Allis makes dry-type units for Taiwan's fabs, J37, J44)." + hold_txt)),
+             "ROW": ((q_ro_l, "derived", QLIST + ";Q48;J85;J97;J70;" + ("N803;J71" if y == 2023 else "N828;J73"),
                       f"Brazil's plants are the rest of the world's on US lists (TSEA Belo Horizonte, Siemens Energy Jundiai: "
                       f"Q42, Q43, Q46-Q48); Brazil's capacity {bra_cap:,.1f} GVA (IBGE output over utilisation, as in the "
-                      f"capacity rows), and Colombia's power-transformer plants {col_lc:,.1f} GVA (DANE, as in the capacity "
-                      f"rows; Siemens Energy Tenjo builds to ANSI/IEEE and DOE's efficiency for the US and Canada, J85; "
+                      f"capacity rows), and Colombia's power-transformer plants' exporting part {col_lc:,.1f} GVA (DANE's capacity, "
+                      f"as in the capacity rows, x {xl:.3f} of 2022's power-transformer sales exported, J70; Siemens Energy Tenjo builds to ANSI/IEEE and DOE's efficiency for the US and Canada, J85; "
                       f"Hitachi Energy Dosquebradas's main export market is the US, J97), over the rest of the world's "
                       f"{c_['rowcap']:,.0f} GVA = {q_ro_l:.3f}: an upper bound for "
                       f"Brazil (WEG's Brazilian plants are not on the lists). No Indian or Turkish plant on the lists read; "
                       f"Astor's backlog was 69-72% US by late 2026 (outside these years).") if large else
-                     (q_ro_d, "derived", QDIST + ";J85;J95;J96;J99;L56;L70;L126;" + ("J62" if y == 2023 else "J65"),
+                     (q_ro_d, "derived", QDIST + ";J60;J85;J95;J96;J99;L56;L70;L126;" + ("J62" if y == 2023 else "J65"),
                       f"Colombia's distribution plants serve US buyers: on the RUS pad-mount list (Magnetron S.A.S., Q51) and in "
                       f"US municipal bids (Magnetron L70, Rymel L126), Siemens Energy Tenjo to ANSI/IEEE and DOE's efficiency "
-                      f"(J85); Rymel and Magnetron export 60-70% (J96, J99). All of Colombia's distribution capacity "
-                      f"{col_dc:,.1f} GVA (DANE, as in the capacity rows) over the rest of the world's distribution and "
-                      f"pad-mount capacity {dp:,.1f} GVA = {q_ro_d:.3f}, an upper bound for Colombia. Brazil's plants are not "
+                      f"(J85); Rymel and Magnetron export 60-70% (J96, J99). The exporting part of Colombia's distribution "
+                      f"capacity: {c_['col_d'] / c_['u_ro']:,.1f} GVA (DANE, as in the capacity rows) x {xd:.3f} of 2022's "
+                      f"distribution sales exported (J60; 2022, the year before the backcast: its exporters are the plants "
+                      f"building to US and other foreign buyers' standards) = {col_dc:,.1f} GVA, over the rest of the world's "
+                      f"distribution and pad-mount capacity {dp:,.1f} GVA = {q_ro_d:.3f}. Brazil's plants are not "
                       f"counted: no Brazilian distribution plant is on a list or in a bid read (WEG's pad-mounts for US buyers "
                       f"come from Brazil, Mexico or the US, not stated which, L56), so Brazil's share of US imports (a check) "
                       f"is not reachable: a lower bound. No plant in the rest of the world among DOE's major makers' plants; "
