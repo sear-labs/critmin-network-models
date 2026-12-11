@@ -252,10 +252,40 @@ The checks, with curves against one cost per region:
     utilities' approved-supplier lists (T512-T515).
   - **Lead times**, as a queue with a cost of waiting.
 - Two costs are suspect:
-  - the allies' cost, which applies Japan's large-unit value to every class;
+  - the allies' cost, which applies Japan's large-unit value to every class (fixed below);
   - the rest of the world's maker steps, which carry each maker's size mix: smaller units cost more per kVA.
 
 **Next:** decide the qualification rule (which capacity can serve the US, from what source), then rerun with curves on.
+
+### The allies' cost by class (2026-12-11)
+
+The allies' assembly cost now comes from Japan's ex-works production value per kVA in the matching size band (METI,
+A147-A152), each against the US value of the same class at the same year's prices:
+
+- distribution and pad-mount units: Japan's distribution band ($34.9 per kVA in 2023);
+- substation units: its 10-100 MVA and 100 MVA-and-over bands, at the US substation value's weights;
+- step-up units and reactors: the 100 MVA-and-over band, as before.
+
+Until now every class took the large band's ratio, 1.00 of the US.
+
+| Allied assembly cost, USD/MVA | 2023 before | 2023 now |
+|---|---|---|
+| Distribution | 26,023 | 10,832 |
+| Pad-mount | 12,635 | 5,259 |
+| Substation | 6,735 | 5,067 |
+| Step-up | about 3,330 | about 3,250 |
+
+**Results** (one cost per region unless stated):
+
+- The allies make 203 GVA in 2023 and 302 in 2024, up from almost nothing. Observed output is about 690 GVA.
+- Their share of US large-unit imports (HS 850423) is 26% in 2024, against 32.5% observed.
+- Their share of US distribution imports is 100%, against 36-47% observed. Distribution is still won whole, now by
+  the allies instead of the rest of the world. Pad-mount splits between the allies (62-69%) and the rest of the world.
+- Mexico's GOES now comes from China in 2023 (47 kt, against 74 observed), where before it came from nowhere.
+- US plants still make nothing, in either run.
+
+**Caveats:** this rests on Japan alone. Japan's distribution units are smaller than US ones, so they carry more cost
+per kVA, and the yen was weak in 2023-24.
 
 ## Decisions
 

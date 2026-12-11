@@ -32,6 +32,9 @@ def test_costs_outside_the_us_come_from_the_second_collection():
     for y in G.YEARS:
         s = {r: cost["assembly_substation", r, y] for r in G.REGIONS}
         assert s["CHN"] < s["ROW"] < s["US"] and s["MEX"] < s["US"]
+        d = {r: cost["assembly_distribution", r, y] for r in G.REGIONS}
+        assert d["ALLY"] < 0.6 * d["US"]                  # by class: Japan's distribution band, not its large units
+        assert cost["assembly_gsu", "ALLY", y] / cost["assembly_gsu", "US", y] > 0.9
 
 
 def test_inputs_use_no_check_rows():

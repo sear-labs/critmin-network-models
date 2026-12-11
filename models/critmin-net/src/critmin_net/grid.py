@@ -39,7 +39,7 @@ and makes these choices, each because no row gives better:
   * Assembly cost outside the US (second collection): the US adder scaled by each region's non-material cost per MVA
     against the US's on one price basis (makers' revenue per kVA less core steel and conductor; the US value
     escalated by its producer price index), China from China XD and TBEA, the rest of the world from India's listed
-    makers and Turkey's Astor, the allies from Japan's large-unit output value. Mexico: the US adder less the labour
+    makers and Turkey's Astor, the allies from Japan's output value by size band, class by class. Mexico: the US adder less the labour
     saved at Mexican pay. Each is in the anchors' notes.
   * Tariffs into every region: the US's as in force, and the other regions' members' MFN rates (unweighted) with the
     EU's and China's anti-dumping duties on GOES; preferential rates are not in the rows.

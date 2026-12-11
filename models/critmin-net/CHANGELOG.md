@@ -68,6 +68,11 @@ version and says why here.
   anchors rows are in group `curve` (300 rows). Result: imports into the US split among Mexico, China and the rest of
   the world, but US and allied plants still make almost nothing. Every foreign step is below their one cost, so the
   gap is not one curves close (`docs/grid-scope.md`, supply curves).
+- **The allies' assembly cost by class:** Japan's production value per kVA in the matching size band (METI,
+  A147-A152), against the US value of the same class, in place of its large-unit band for every class. Allied
+  distribution falls from 26,023 to 10,832 USD/MVA (2023) and substation from 6,735 to 5,067. The allies now make
+  200-300 GVA a year in the backcast and supply 26% of US large-unit imports in 2024 (32.5% observed). Default
+  objective 64,497 million USD (was 65,769) (`docs/grid-scope.md`, the allies' cost by class).
 
 ## 0.18.0 (2026-12-05)
 

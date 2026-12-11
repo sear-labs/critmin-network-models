@@ -179,6 +179,8 @@ the second run's misses trace to:
 - **One price basis**: the US value (2019) is escalated by the US transformer PPI to compare with makers' 2023-2025
   revenue per kVA; both carry the years' scarcity and margins, so the ratios compare prices, not costs. Mexico's
   saving takes the US large-transformer labour share (T214) for every class. The rest of the world's ratio rests on
-  five makers (four Indian, one Turkish), the allies' on Japan's large units alone.
+  five makers (four Indian, one Turkish), the allies' on Japan alone (by size band since 2026-12-11; until then its
+  large units for every class). A Japanese distribution unit is smaller than a US one, so it carries more cost per
+  kVA, and the yen was weak in 2023-24.
 - **Tariffs**: members' MFN rates unweighted; no preferential (FTA, RCEP) rates; India's entry rules for Chinese
   equipment (W97, P200) and Russia's procurement ban are not represented; the EU's GOES duties on one of six allies.

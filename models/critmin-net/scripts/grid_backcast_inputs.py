@@ -497,14 +497,38 @@ REV = {  # region: (reference class, US basis year, {year: revenue per MVA}, ids
     "ROW": ("substation", 2024, {y: sum(v(i) for i in ("W590", "W591", "W592", "W593", "W325")) / 5 * 1000 for y in YRS},
             "W590;W591;W592;W593;W325;D9;D14;D105",
             "TARIL, Voltamp, Indo Tech (FY2024-25), Atlanta (FY2023-24) and Astor's power transformers (2025), mean; against the US 2024 basis, both years"),
-    "ALLY": ("gsu", 2023, {y: v("A149") * 1000 for y in YRS}, "A149;A123;A124;D9;D13;D105",
-             "Japan's ex-works value of units of 100 MVA and over (METI, 2023), against the US large power transformer value; 2023 basis, both years"),
 }
 RATIO = {}
 for r, (rc, yb, rev, ids, what) in REV.items():
     for y in YRS:
         yy = yb or y
         RATIO[r, y] = nonmat(rev[y], rc, goes_cost[yy][r]) / nonmat(val[rc] * PPI[yy], rc, goes_cost[yy]["US"])
+# The allies by class (2026-12-11): Japan's ex-works production value per kVA by size band (METI, A147-A152), each
+# against the US value of the same class at the same year's prices. Distribution and pad-mount units take Japan's
+# distribution band; substation units its 10-100 MVA and 100 MVA-and-over bands at the US substation value's weights
+# (w_lpt); step-up units and reactors the 100 MVA-and-over band. Until then every class took the large band's ratio.
+JPV = {2023: dict(dist="A147", mid="A148", large="A149"), 2024: dict(dist="A150", mid="A151", large="A152")}
+
+
+def ally_rev(c, y):
+    """(reference class, Japan's value per MVA of that class, ids) for the allies' class c in year y."""
+    j = JPV[y]
+    if c in ("distribution", "padmount"):
+        return "distribution", v(j["dist"]) * 1000, j["dist"]
+    if c == "substation":
+        return "substation", (w_lpt * v(j["large"]) + (1 - w_lpt) * v(j["mid"])) * 1000, j["mid"] + ";" + j["large"]
+    return "gsu", v(j["large"]) * 1000, j["large"]
+
+
+for y in YRS:
+    for c in CLS:
+        rc, rv, _ = ally_rev(c, y)
+        RATIO["ALLY", y, c] = nonmat(rv, rc, goes_cost[y]["ALLY"]) / nonmat(val[rc] * PPI[y], rc, goes_cost[y]["US"])
+
+
+def rat_c(r, c, y):
+    """a region's non-material cost per MVA over the US's, for class c in year y."""
+    return RATIO[r, y, c] if r == "ALLY" else RATIO[r, y]
 L_SH = v("T214")
 WAGE = {2023: v("X198"), 2024: v("X199")}
 
@@ -515,6 +539,10 @@ def regcost(r, c, y):
         amt = adder[c] - L_SH * val[c] * (1 - WAGE[y])
         return (amt, "derived", "T214;X190;X191;X192;X193;X198;X199",
                 f"US adder {adder[c]:,.0f} less labour saved: labour {L_SH:.2f} of manufacturing cost (US large power transformers, 2019, T214; applied to every class, a stand-in) x value {val[c]:,.0f} x (1 - Mexico/US hourly pay {WAGE[y]:.3f}; INEGI subsector 335 with benefits against BLS NAICS 335 without, X198/X199, so the saving is a lower bound).")
+    if r == "ALLY":
+        rc, rv, ids = ally_rev(c, y)
+        return (adder[c] * rat_c(r, c, y), "derived", ids + ";D9;D13;D14;D105",
+                f"US adder x {rat_c(r, c, y):.3f}: Japan's ex-works production value of the {rc} band, {rv:,.0f} USD/MVA (METI, {y}), less {rc} core steel at the allies' GOES cost and conductor at DOE's price = non-material cost, over the US {rc} value {val[rc]:,.0f} (2019 basis) x PPI {PPI[y]:.3f} less the same materials at US prices. Japan only; the yen was weak in 2023-24 (140-151 per USD), and a Japanese distribution unit is smaller than a US one, so more cost per kVA.")
     rc, yb, rev, ids, what = REV[r]
     return (adder[c] * RATIO[r, y], "derived", ids,
             f"US adder x {RATIO[r, y]:.3f}: {what}, {rev[y]:,.0f} USD/MVA, less {rc} core steel at the region's GOES cost and conductor at DOE's price = non-material cost, over the US {rc} value {val[rc]:,.0f} (2019 basis) x PPI {PPI[yb or y]:.3f} less the same materials at US prices. Revenue carries each maker's margin, and the PPI the US's 2022-24 scarcity, so both sides are prices of the same years.")
@@ -574,7 +602,7 @@ def adder_y(r, c, y):
         return nm
     if r == "MEX":
         return nm - L_SH * val[c] * PPI[y] * (1 - WAGE[y])
-    return RATIO[r, y] * nm
+    return rat_c(r, c, y) * nm
 
 
 def vpm(r, c, y):
@@ -704,7 +732,7 @@ OT = 0.5                                          # overtime premium on labour (
 def labour(r, c, y):
     """labour cost per MVA (2019 basis): L_SH of the US value; Mexico at its pay; elsewhere scaled as the cost is."""
     base = L_SH * val[c]
-    return base if r == "US" else base * WAGE[y] if r == "MEX" else base * RATIO[r, y]
+    return base if r == "US" else base * WAGE[y] if r == "MEX" else base * rat_c(r, c, y)
 
 
 for y in YRS:
