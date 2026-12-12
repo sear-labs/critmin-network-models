@@ -11,6 +11,9 @@ how). It is built on Erick C. Jones Jr.'s formulation. An early six-stage lithiu
 (SEAR Lab) was its starting point; the model has since been rebuilt, and the prototype's network was retired in
 0.16.0.
 
+**Code, data and analysis only.** Paper drafts and project writing (outlines, briefs, presentations) stay in
+the lab's Drive until the paper is submitted; this repository is public.
+
 ## How to cite
 
 Archived on Zenodo. Cite the release you used: every GitHub release has its own DOI, and

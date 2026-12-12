@@ -5,6 +5,11 @@ version and says why here.
 
 ## Unreleased (0.19.0)
 
+- **Table 7's variance split** (`scripts/battery_scenarios_summary.py` also writes `variance_shares.csv`: the share of
+  each result's spread each axis's main effect explains, interactions as the remainder), and
+  `scripts/hpc/ree_forward.slurm`, the rare-earths check and forward set as one cluster job (a few minutes).
+  `.gitattributes` keeps `.sh` and `.slurm` files LF. Paper drafts stay out of the repository (README).
+
 The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
 yards' holding share itself, and the cobalt option is off.
 

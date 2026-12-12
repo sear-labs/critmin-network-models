@@ -18,7 +18,7 @@ packaged implementation, and `scripts/run_all.py` is a placeholder.
 | `data/raw/import_data/` | 5 trade tables: `LFP-CAM.csv`, `cell component-separator.csv`, `graphite.csv`, `processed Lithium.csv`, `raw minerals.csv`. |
 | `data/raw/critical_mineral_production/` | `Global Critical Mineral Production.xlsx`. |
 | `data/raw/friendshoring/` | `Friendshoring Data Collection.xlsx`, `US Investment in FTA Countries.xlsx`. |
-| `docs/` | Project outline, FEOC exposure analysis, friendshoring briefs/two-pager, tech-dependence brief, presentations (3/18, mine-permit reform, RFF), UN Trade and Development report, summary-stats PDF. |
+| `docs/` | Removed 2026-12-12: project writing (outlines, briefs, the two-pager, project updates, presentations, a rough draft of the methods extension, the UN Trade and Development report and the summary-stats PDF) stays in the lab's Drive, not in this public repository (Dr. Jones). The 16 files as committed are in this repository's history at `4e82a88`. |
 
 ## ⚠ Not included: `lfp-0525-granted.csv`
 
