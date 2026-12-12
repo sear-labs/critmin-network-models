@@ -1,6 +1,10 @@
 """Read results/battery_scenarios/ (scripts/battery_scenarios.py) and say what each axis does: for every headline
 result, its range over the whole set and its mean at each value of each axis. PRELIMINARY.
-Writes results/battery_scenarios/headlines.csv and axis_effects.csv (not committed).
+Writes results/battery_scenarios/headlines.csv, axis_effects.csv and variance_shares.csv (not committed).
+
+variance_shares.csv attributes each result's spread over the full factorial to the axes: an axis's main effect is
+the share of the result's total sum of squares explained by its means at each level (first-order, the eta-squared
+of a balanced design); what the main effects leave is interactions between axes.
 
 EXCLUDE: runs to leave out, as {axis: value} filters; none since 0.15.1, which fixed the two myopic artefacts the
 first full run showed (share floors met by shrinking the market; plants built for a window's last year and
@@ -59,6 +63,7 @@ def main():
                 rows.append(dict(result=c, axis=a, value=v, mean=g[c].mean()))
     A = pd.DataFrame(rows)
     A.to_csv(OUT / "axis_effects.csv", index=False)
+    variance_shares(S, cols).to_csv(OUT / "variance_shares.csv")
     print(f"{len(S)} runs; failed: {int((S.status != 2).sum())}; unmet demand in any run: {S.unmet.max():.3g}")
     for c in cols:
         a = A[A.result == c]
@@ -66,6 +71,22 @@ def main():
         top = sorted(spread.items(), key=lambda kv: -kv[1])[:2]
         print(f"{c:24s} range {a[a.value == 'min']['mean'].iloc[0]:7.1f} to {a[a.value == 'max']['mean'].iloc[0]:7.1f};"
               f" moved most by " + ", ".join(f"{ax} ({d:.1f})" for ax, d in top))
+
+
+def variance_shares(S, cols):
+    """Per result: min, max, and the percent of its total sum of squares each axis's main effect explains, the rest
+    under "interactions". The design is a balanced full factorial, so the main effects are orthogonal."""
+    out = {}
+    for c in cols:
+        y = S[c]
+        sst = float(((y - y.mean()) ** 2).sum())
+        row = {"min": y.min(), "max": y.max()}
+        for a in AXES:
+            g = S.groupby(a)[c].agg(["mean", "size"])
+            row[a] = float((g["size"] * (g["mean"] - y.mean()) ** 2).sum()) / sst * 100 if sst else 0.0
+        row["interactions"] = 100.0 - sum(row[a] for a in AXES)
+        out[c] = row
+    return pd.DataFrame(out).T.rename_axis("result")
 
 
 if __name__ == "__main__":
