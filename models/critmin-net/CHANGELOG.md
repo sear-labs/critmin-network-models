@@ -5,6 +5,11 @@ version and says why here.
 
 ## Unreleased (0.19.0)
 
+- **The battery paper's draft is in the repository** (`docs/paper-draft.md`, rough, every number PRELIMINARY),
+  with what its Table 7 needs: `scripts/battery_scenarios_summary.py` now also writes `variance_shares.csv`, the
+  share of each result's spread each axis's main effect explains, interactions as the remainder. Also
+  `scripts/hpc/ree_forward.slurm`, the rare-earths check and forward set as one cluster job (a few minutes).
+
 The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
 yards' holding share itself, and the cobalt option is off.
 
