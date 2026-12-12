@@ -1,6 +1,6 @@
 """Backcast: the battery horizon calibrated on 2023-2024, its 2025 against what was observed in 2025. 2025 demand is an
 input (IEA's), so the test is where things were made: each stage's regional shares, the model's against the observed.
-PRELIMINARY. Needs a full Gurobi licence; about a minute. Writes results/battery_horizon/backcast.csv (not committed).
+Needs a full Gurobi licence; about a minute. Writes results/battery_horizon/backcast.csv (not committed).
 
 The observed shares come from src/critmin_net/data/battery_horizon/backcast/observed_2025.csv (sourced and checked,
 one row per number): the rows marked `compare`, one source per group (USGS for mining, as the calibration's 2023-2024
@@ -65,7 +65,7 @@ def main():
     show["model_share"] = (show.model_share * 100).round(1)
     if "observed_share" in show:
         show["observed_share"] = (show.observed_share * 100).round(1)
-    print("2025, policy then in force; shares of world output in %; PRELIMINARY")
+    print("2025, policy then in force; shares of world output in %")
     print(show.drop(columns=["model_amount"]).to_string(index=False))
 
 

@@ -1,5 +1,5 @@
 """The battery network (battery.py) projected to 2040: demand from IEA's outlooks, capacity built where it is cheapest
-once each region's lead time allows, and an onshoring scenario. PRELIMINARY.
+once each region's lead time allows, and an onshoring scenario.
 
 0.12.0: every market is a curve (curves.py; KNOBS turns them). Every stage in every region and year has a supply
 (cost) curve anchored at its observed output, growing with the world's need (plus an entry share), with known

@@ -44,7 +44,8 @@ Docs: `battery-horizon.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
   - US waits are about half the quoted lead times (nothing is built in a two-year backcast).
 - **Rare earths:** separation and magnet capacity by country are thin in public sources; the stockpile buyers'
   price response is a placeholder.
-- **Batteries:** several costs are price spreads or single projects, so results stay PRELIMINARY.
+- **Batteries:** the structure is final (no longer PRELIMINARY, 2026-12-12); several costs are price spreads or single projects (`costs()` says which), the thinnest
+  inputs, and the next to improve.
 - **Engine:** recipes that change by year; a unit for every good; lead times by stage are partly done.
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 

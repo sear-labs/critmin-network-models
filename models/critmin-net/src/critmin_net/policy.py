@@ -1,5 +1,5 @@
 """Trade and industrial policy for the battery horizon (horizon.py): US tariffs by good, exporter and year, the EU's
-on China, and the US Section 45X production credit with its foreign-entity rules. PRELIMINARY.
+on China, and the US Section 45X production credit with its foreign-entity rules.
 
 Sources: data/battery_horizon/policy/ (tariffs.csv, ids R; credits.csv, ids C; one row per rate with its official
 text: Federal Register notices, HTSUS chapter 99, executive orders, 26 U.S.C. 45X as amended by Public Law 119-21,

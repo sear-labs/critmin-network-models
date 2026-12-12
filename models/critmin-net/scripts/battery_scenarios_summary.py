@@ -1,5 +1,5 @@
 """Read results/battery_scenarios/ (scripts/battery_scenarios.py) and say what each axis does: for every headline
-result, its range over the whole set and its mean at each value of each axis. PRELIMINARY.
+result, its range over the whole set and its mean at each value of each axis.
 Writes results/battery_scenarios/headlines.csv, axis_effects.csv and variance_shares.csv (not committed).
 
 variance_shares.csv attributes each result's spread over the full factorial to the axes: an axis's main effect is

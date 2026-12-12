@@ -1,5 +1,5 @@
 """The battery horizon's scenario set: every combination of the axes below (the knobs the sensitivity sweep and the
-2025 backcast showed move results), each run exported for cem-impacts and summarised. PRELIMINARY.
+2025 backcast showed move results), each run exported for cem-impacts and summarised.
 
 Axes (AXES): demand path x policy x new-mine costs x foresight x persistence of 2024's patterns x cost path.
 Each run's export goes to results/battery_scenarios/export/<name>/ (critmin_net.export); summary.csv has one row per
@@ -23,6 +23,7 @@ import pandas as pd
 
 from critmin_net import export as E
 from critmin_net import horizon as H
+from critmin_net.battery import COST_NOTE
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "battery_scenarios"
 # axis -> {value: (run() arguments, knobs)}
@@ -81,7 +82,7 @@ def solve(spec, redo=False):
     r = H.run(kw.pop("scenario", "cost"), inputs=inp, cal=calibration(spec["demand"]), knobs=knobs or None, **kw)
     if r["status"] != 2:
         return name, dict(spec, name=name, status=r["status"])
-    E.write(r, folder, scenario=name, meta=dict(axes=spec, knobs=sorted(knobs), preliminary=True))
+    E.write(r, folder, scenario=name, meta=dict(axes=spec, knobs=sorted(knobs), preliminary=False, cost_note=COST_NOTE))
     row = dict(spec, name=name, status=2, seconds=round(time.time() - t, 1), resource_cost=r["resource_cost"],
                tariffs_paid=r["tariffs_paid"], credits=r["credits"], unmet=sum(r["short"].values()),
                recycled_2040=sum(v for (q, y), v in r["recycled"].items() if y == 2040),

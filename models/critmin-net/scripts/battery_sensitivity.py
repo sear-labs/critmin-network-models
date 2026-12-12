@@ -1,6 +1,6 @@
 """One knob at a time: the battery horizon's results at a low and a high value of each scenario knob whose value
 nobody publishes (horizon.KNOBS), against the default, so the knobs that move results become the scenario axes.
-A one-at-a-time sweep, not a Morris screen: it misses interactions, but each solve takes seconds. PRELIMINARY.
+A one-at-a-time sweep, not a Morris screen: it misses interactions, but each solve takes seconds.
 Needs a full Gurobi licence; a few minutes. Writes results/battery_horizon/sensitivity.csv (not committed).
 
     PYTHONPATH=src python scripts/battery_sensitivity.py
@@ -76,7 +76,7 @@ def main():
     show = S.copy()
     for c in [c for c in S.columns if c.endswith("_2040") and c != "recycled_2040"]:
         show[c] = (show[c] * 100).round(0)
-    print("STEPS, no policy after 2024; shares in %, recycling in GWh-equivalent; PRELIMINARY")
+    print("STEPS, no policy after 2024; shares in %, recycling in GWh-equivalent")
     print(show.drop(columns="resource_cost").round(1).to_string(index=False))
 
 

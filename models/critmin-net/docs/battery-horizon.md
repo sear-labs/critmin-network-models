@@ -4,7 +4,7 @@
 recycling, over 2023-2040 in five regions. 2023 and 2024 are observed and calibrated. After that, the model
 decides where each stage is made, on supply, demand and cost curves, with each region's own lead times and,
 optionally, current policy: US tariffs, the 45X credit and its foreign-entity rules, China's export controls and
-the DRC's cobalt export quota. **Every number here is PRELIMINARY.** The figures are made by
+the DRC's cobalt export quota. The model's structure is final (Jones, 2026-12-12); several costs are price spreads or single projects (`costs()` says which). The figures are made by
 `scripts/battery_horizon_figures.py` from the results that `scripts/battery_horizon.py` writes.
 
 Credit: critmin-net is built on Erick C. Jones Jr.'s formulation; an early six-stage lithium prototype by Sara Alavi
@@ -158,7 +158,7 @@ r["prod"][('cell', 'cell', 'US', 2030)], r["trade"], r["expanded"], r["resource_
 `scripts/battery_horizon_figures.py` draws the figures here. A full Gurobi licence is needed; each case solves in
 about three seconds.
 
-## What it shows (PRELIMINARY)
+## What it shows
 
 These are STEPS demand, discounted to 2024, with resource cost excluding tariffs and credits (transfers).
 Nothing is unmet in any case.

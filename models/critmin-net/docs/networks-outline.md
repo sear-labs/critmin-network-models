@@ -16,8 +16,8 @@ battery network (0.5.0):
 - **Mines within reserves** that grow up to identified resources.
 - **Regions:** LLNL's (US, ALLY, CHN, ROW), plus Special (DRC) where cobalt is in the network. Countries map to
   regions through a `regions.csv` of ours.
-- **Inputs are frozen and sourced**, one row per number. Placeholders are marked. Results are PRELIMINARY until
-  costs are real.
+- **Inputs are frozen and sourced**, one row per number. Placeholders are marked. The battery network's costs are
+  sourced; several costs are price spreads or single projects (`costs()` says which).
 
 ## 2. What the outline shows the engine still needs
 
@@ -43,7 +43,7 @@ Still to do:
   supply, demand and cost curves, with US tariffs and 45X; 0.13.0: rules of origin, 45X's foreign-entity rules,
   China's export controls, the DRC's cobalt quota, brownfield expansions, greenfield costs and royalties; explained in
   docs/battery-horizon.md*);
-- real costs (*sourced in 0.8.0, `data/battery_costs/`; PRELIMINARY: several are price spreads or single projects*);
+- real costs (*sourced in 0.8.0, `data/battery_costs/`; several are price spreads or single projects*);
 - calibration to the observed regional shares (*0.9.0, `battery.calibrate()`, 2023-2024; over the horizon, where
   production goes after 2024 is the model's decision (Jones, 2026-11-23)*);
 - cobalt as a co-product of copper and nickel mining (*0.12.0: of nickel; the DRC's copper-cobalt mines primary; 0.19.0: `co_from_cu` ties the DRC's cobalt to its copper, off; it does not bind with copper held at 2024*);

@@ -5,7 +5,7 @@ for each case: no policy after 2024 or current policy (tariffs, 45X), each with 
 and current policy with China's export controls on the US from 2027, under stated (STEPS) and current (CPS) policies
 demand, with perfect foresight; and, for STEPS, the cost case myopic (five years in view), with today's unexplained
 costs (the calibration's offsets) kept after 2024, and with new mines at their region's own cost instead of the
-greenfield studies' (the sensitivity lithium's regional split turns on). PRELIMINARY. Needs a full Gurobi licence; about a minute.
+greenfield studies' (the sensitivity lithium's regional split turns on). Needs a full Gurobi licence; about a minute.
 
     PYTHONPATH=src python scripts/battery_horizon.py
 """
@@ -15,6 +15,7 @@ import pandas as pd
 
 from critmin_net import export as E
 from critmin_net import horizon as H
+from critmin_net.battery import COST_NOTE
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "battery_horizon"
 KEEP = {"wedge_carry": {2024: 1.0, 2025: 1.0}}    # today's unexplained costs (the calibration's offsets) kept
@@ -43,7 +44,7 @@ def main():
             slug = f"{demand}_{name}".replace(" + ", "_").replace(", ", "_").replace(" ", "-")
             E.write(r, OUT / "export" / slug, scenario=f"{demand}, {name}",
                     meta=dict(demand=demand, case=name, scenario_kind=sc, policy=pol is not None, foresight=fs,
-                              knobs=sorted(kn) if kn else [], preliminary=True))
+                              knobs=sorted(kn) if kn else [], preliminary=False, cost_note=COST_NOTE))
             tag = dict(demand=demand, case=name)
             for (s, k, rg, y), v in r["prod"].items():
                 prod.append(dict(tag, stage=s, key=k, region=rg, year=y, output=v, capacity=r["cap"][s, k, rg, y]))
