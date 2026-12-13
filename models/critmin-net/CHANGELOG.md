@@ -5,6 +5,9 @@ version and says why here.
 
 ## Unreleased (0.19.0)
 
+The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
+yards' holding share itself, and the cobalt option is off.
+
 - **The battery model is no longer PRELIMINARY** (Jones, 2026-12-12): its structure is final, and three papers use
   it. Exports' `run.json` now carry `preliminary: false` and a `cost_note` (`battery.COST_NOTE`) saying several costs
   are price spreads or single projects, the thinnest inputs; docstrings, README and docs say the same. No number
@@ -13,10 +16,7 @@ version and says why here.
 - **Table 7's variance split** (`scripts/battery_scenarios_summary.py` also writes `variance_shares.csv`: the share of
   each result's spread each axis's main effect explains, interactions as the remainder), and
   `scripts/hpc/ree_forward.slurm`, the rare-earths check and forward set as one cluster job (a few minutes).
-  `.gitattributes` keeps `.sh` and `.slurm` files LF. Paper drafts stay out of the repository (README).
-
-The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
-yards' holding share itself, and the cobalt option is off.
+  `.gitattributes` keeps `.sh` and `.slurm` files LF. Paper drafts live in the lab Drive, not here (README).
 
 - **The stockpile's holding cost has a basis** (`STOCKPILE["hold_share"]`, was a 10% placeholder). By default it is
   the capital tied up in the stock: `STOCK_CAPITAL_RATE`, 8% real (the horizon's discount and annuity rate), in an

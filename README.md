@@ -12,7 +12,7 @@ how). It is built on Erick C. Jones Jr.'s formulation. An early six-stage lithiu
 0.16.0.
 
 **Code, data and analysis only.** Paper drafts and project writing (outlines, briefs, presentations) stay in
-the lab's Drive until the paper is submitted; this repository is public.
+the lab's Drive and never enter this repository; the published paper is where the writing becomes public.
 
 ## How to cite
 
@@ -56,3 +56,18 @@ exploratory notebooks read one from environment variables (`GUROBI_WLSACCESSID`,
 `models/critmin-net/` runs and tests from a clean clone (a full Gurobi licence is needed to solve; version and
 changes in its `CHANGELOG.md`). The rest
 is exploratory: each is a notebook plus its data, not yet reproducible from a clean clone.
+
+## Contributions
+
+Provisional: Jones decides the project type and author order (`DECISIONS.md`).
+
+- **Jones** (PI): Conceptualization (lead); Methodology (lead); Software (lead, directing AI-written code); Validation;
+  Formal analysis; Investigation; Resources; Data curation; Writing – original draft; Writing – review & editing;
+  Visualization; Supervision; Project administration. Critmin-net is built on his formulation.
+
+A lab student built the six-stage lithium prototype critmin-net began from and led `rff-trade-exposure/`. They are
+named here, with their roles, once they agree.
+
+AI tools: Claude Opus 5.5 (Anthropic) — wrote and revised the code, tests, data collection, figures and
+documentation, and found and checked sources; Claude Fable 5.2 (Anthropic) — reviewed the 2026-12-12 changes;
+directed and reviewed by Jones.

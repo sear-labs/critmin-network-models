@@ -34,6 +34,8 @@ markers = ["solver: needs a full Gurobi licence (skipped without one)"]
 line-length = 130
 
 [tool.ruff.lint]
+# Real errors only (code standard, check-clean.sh): ruff 0.17 widened its defaults, so name the set.
+select = ["E4", "E7", "E9", "F"]
 # The ported model code keeps its dense one-line style (several statements per line, lambdas
 # bound to names, ambiguous loop names like l). Pyflakes (F) and the rest of E stay on.
 ignore = ["E401", "E701", "E702", "E731", "E741"]
