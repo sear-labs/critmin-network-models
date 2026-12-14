@@ -1,2 +1,5 @@
 # Frozen inputs are checksummed byte for byte (tests/test_raw_frozen.py): never convert line endings.
 src/critmin_net/data/** -text
+# Shell and Slurm scripts must keep LF to run on Linux.
+*.sh text eol=lf
+*.slurm text eol=lf

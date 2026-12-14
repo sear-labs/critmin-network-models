@@ -16,6 +16,10 @@ WLSKeyinfo*
 *_secret*
 *credentials*
 *token*
+# From the standard's gitignore-starter (2026-12-12): *token* and .env.* above also hide files that
+# must be committed. Tokenizer files are source; .env.example lists which variables exist.
+!*tokeniz*
+!.env.example
 service-account*.json
 
 # --- data: raw kept OUT by default -------------------------------------
@@ -30,7 +34,7 @@ data/processed/*
 !data/raw/friendshoring/
 # NOT un-ignored on purpose: a 192MB Lens.org patent-database export
 # (lfp-0525-granted.csv) exceeds GitHub's file-size limits and its
-# redistribution terms weren't checked -- see README/PROJECT_JOURNAL.
+# redistribution terms weren't checked -- see README/CLAUDE_LOG.
 
 # --- generated results -------------------------------------------------
 results/*
@@ -80,3 +84,7 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+# Project writing (outlines, briefs, drafts, presentations) stays in the lab's Drive, not this public repository
+docs/*.docx
+docs/*.pptx
+docs/*.pdf

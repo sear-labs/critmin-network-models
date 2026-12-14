@@ -1,5 +1,5 @@
 """Figures for docs/battery-horizon.md, from results/battery_horizon/ (scripts/battery_horizon.py writes it) and the
-horizon's own curves. PRELIMINARY numbers. Needs a full Gurobi licence for the curve examples.
+horizon's own curves. Needs a full Gurobi licence for the curve examples.
 
     PYTHONPATH=src python scripts/battery_horizon.py
     PYTHONPATH=src python scripts/battery_horizon_figures.py

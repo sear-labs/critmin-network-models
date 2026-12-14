@@ -8,8 +8,8 @@ DRC) with trade between them. Its main network is the **lithium-ion battery supp
 calibrated supply, demand or cost curve; capacity built after each region's lead time; mine expansions, greenfield
 costs, royalties and quotas; recycling (yards, second life, hydromet+, pyromet+); and policy (US tariffs, 45X and
 its foreign-entity rules, China's export controls, the DRC's cobalt quota, rules of origin). It is calibrated to
-2023-2024 and checked against 2025. **[docs/battery-horizon.md](docs/battery-horizon.md)** explains it. Results
-are PRELIMINARY.
+2023-2024 and checked against 2025. **[docs/battery-horizon.md](docs/battery-horizon.md)** explains it. Its
+structure is final (Jones, 2026-12-12); several costs are price spreads or single projects (`costs()` says which), and the data say so.
 
 **This is the SEAR Lab's one maintained network model** (Erick C. Jones Jr.). Other network models in the lab
 should derive from it: start from a release, and propose what it lacks by pull request.
@@ -50,7 +50,8 @@ to 2040 (`horizon.py`) are built on it. A rare-earths and magnets network (`ree.
   assumption of ours, the code and the data say so.
 - **The regional map is our calibration, not LLNL's.** LLNL's report supplies only the region taxonomy
   (LLNL-TR-859392).
-- **Preliminary.** Results from it are labelled so.
+- **Status is labelled.** A model still in development (rare earths, transformers) is marked PRELIMINARY; the
+  battery model's structure is final, and its thinnest inputs are flagged where they are used.
 
 Every hook is off by default.
 
@@ -130,7 +131,7 @@ output. Manufacturing scrap is lost for now; with recycling it will feed black m
 
 Every stage is pulled only by the stage after it; final demand may sit on any good.
 
-**The battery test network** (`critmin_net.battery`, PRELIMINARY): lithium, nickel, cobalt, manganese and
+**The battery test network** (`critmin_net.battery`): lithium, nickel, cobalt, manganese and
 graphite through mining, refining, precursor (pCAM; battery-grade iron phosphate for LFP, from bought iron and
 phosphorus),
 anode, cathode and cells into every lithium-ion end use (EVs, stationary storage, portable electronics, other),
@@ -144,8 +145,7 @@ price (USGS's for manganese and iron). The quantities are sourced
 (`src/critmin_net/data/battery_2023_2024/`, one row per number); losses (`LOSSES`) and lifecycle (`LIFECYCLE`)
 defaults are chosen from published tables there. Costs are sourced too (0.8.0; `src/critmin_net/data/battery_costs/`,
 `costs()`): each stage's own cost per unit made, by region, in USD per kg or kWh (so the objective is in million
-USD), from company reports, feasibility studies, the Stanford GSB cost model, IEA and others; PRELIMINARY, since
-several are price spreads or single projects (`selected.csv` says which, and how each was derived). `python -m critmin_net.battery`
+USD), from company reports, feasibility studies, the Stanford GSB cost model, IEA and others; several are price spreads or single projects (`selected.csv` says which, and how each was derived). `python -m critmin_net.battery`
 solves it; `run(life=..., repurpose=..., collect=..., losses=..., base=...)` changes a default for one run, and
 `run(focus=['Li'])` zooms in on some minerals (`zoom()`: the others bought at their battery-grade good, `CUT`).
 At sourced costs the cheapest region fills its headroom (China makes every cell in 2024); `run(calibrated=True)`
@@ -155,7 +155,7 @@ published EV lifetimes (Xu et al. 2020: most packs last 15-20 years) almost no E
 manufacturing scrap and electronics are most of the recycling feed; an 8-year life, the older assumption,
 retires 100 to 200 times more.
 
-`critmin_net.horizon` (0.11.0; on curves from 0.12.0) projects the battery network to 2040, PRELIMINARY. Demand comes from IEA's outlooks
+`critmin_net.horizon` (0.11.0; on curves from 0.12.0) projects the battery network to 2040. Demand comes from IEA's outlooks
 (stated or current policies; `src/critmin_net/data/battery_horizon/`), and 2023-2024 are calibrated to the observed
 shares. After that, capacity is built where it is cheapest: at sourced operating and capital costs, and after each
 region's own lead time (`LEAD`: US and allied plants take longer than China's). `run("onshore")` adds floors on the

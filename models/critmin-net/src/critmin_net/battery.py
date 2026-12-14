@@ -1,5 +1,4 @@
 """A multi-mineral lithium-ion battery network on critmin-net's sets, 2023-2024: a test that the mechanism works.
-PRELIMINARY.
 
 Lithium, nickel, cobalt, manganese and graphite, through mining, refining, precursor (pCAM for NMC, battery-grade
 iron phosphate for LFP), anode, cathode and cells, into every lithium-ion end use (EVs, stationary storage,
@@ -10,8 +9,8 @@ is shredded into black mass, which is traded and recycled into refined metals. O
 explain the format). It is not a calibration: the quantities are
 real, read from public sources (data/battery_2023_2024/, one row per number with its source; load() says how
 each is used). Costs are sourced too (data/battery_costs/, costs()): each stage's own cost per unit made, by region,
-in USD per kg (million USD per kt) or per kWh (million USD per GWh), so the objective is in million USD. They are
-PRELIMINARY: several are price spreads or single projects, and costs() says which.
+in USD per kg (million USD per kt) or per kWh (million USD per GWh), so the objective is in million USD. Several
+are price spreads or single projects, the model's thinnest inputs, and costs() says which.
 
 Mines are pulled by refining, refining by precursor and cathode, and so on down to the end uses: each stage only
 by the one after it. Mines have their whole output as capacity, and the minerals' other uses (glass, steel,
@@ -55,6 +54,8 @@ import pandas as pd
 from . import network as N
 
 REGIONS = N.LLNL_REGIONS + ['SPC']
+# what every export says in place of the PRELIMINARY flag (dropped 2026-12-12: the structure is final)
+COST_NOTE = "several costs are price spreads or single projects (critmin_net.battery.costs() says which)"
 YEARS = [2023, 2024]
 MINERALS = ['Li', 'Ni', 'Co', 'Mn', 'graphite']
 METALS = ['Li', 'Ni', 'Co', 'Mn']                # refined in the model, and recovered by recycling
