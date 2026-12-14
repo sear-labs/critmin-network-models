@@ -109,6 +109,8 @@ def test_production_workbook_still_covers_all_five_minerals():
     """The production workbook is one sheet per mineral. A dropped sheet is a
     dropped mineral, and nothing else in the repo would say so."""
     path = DATA / "critical_mineral_production" / "Global Critical Mineral Production.xlsx"
+    if not path.exists():
+        pytest.skip("licensed (Bloomberg-derived): kept out of the public repository, see README")
     sheets = set(pd.read_excel(path, sheet_name=None))
     expected = {
         "Global Lithium Market Share",
