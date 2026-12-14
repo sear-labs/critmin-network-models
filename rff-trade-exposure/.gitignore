@@ -30,8 +30,12 @@ data/processed/*
 # Deliberate exception: small, cleared instance tables for this private
 # repo (standard Part 1 rule 4). Un-ignored:
 !data/raw/import_data/
-!data/raw/critical_mineral_production/
 !data/raw/friendshoring/
+# Kept OUT of this public repository (2026-12-14): licensed data whose terms
+# generally forbid redistribution. Global Critical Mineral Production.xlsx
+# draws many values from Bloomberg; US Investment in FTA Countries.xlsx is an
+# S&P Capital IQ transaction screen. See README.
+data/raw/friendshoring/US Investment in FTA Countries.xlsx
 # NOT un-ignored on purpose: a 192MB Lens.org patent-database export
 # (lfp-0525-granted.csv) exceeds GitHub's file-size limits and its
 # redistribution terms weren't checked -- see README/CLAUDE_LOG.
