@@ -34,3 +34,7 @@ testpaths = ["tests"]
 # notebooks/ are exploratory narrative and are not held to module style.
 # That is not what CI is guarding.
 extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+# Real errors only (code standard, check-clean.sh): ruff 0.17 widened its defaults, so name the set.
+select = ["E4", "E7", "E9", "F"]

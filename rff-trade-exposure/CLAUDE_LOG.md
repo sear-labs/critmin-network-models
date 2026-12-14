@@ -1,4 +1,7 @@
-# Project journal
+# Claude work log
+
+What chats did in this folder (code standard: a chat's working log is CLAUDE_LOG.md; it was PROJECT_JOURNAL.md
+until 2026-12-12). Design decisions are in the repository's DECISIONS.md.
 
 ## 2026-09-15 — repository created
 
