@@ -107,6 +107,43 @@ trace that. The CRMA recycling benchmark is the nearest thing in the model.
 - `eu_link.py toy` runs the loop against a constant-elasticity stand-in, to tune the damping before the energy model is in
   the loop. `eu_link.py round` is one exchange, for a loop driven from the energy model's side.
 
+## First results (2026-12-29, PRELIMINARY)
+
+Cluster job 329951, from main at d946787; its solver tests passed first. Each benchmark runs alone from 2030, then all
+four together. Added cost is against the base case: the worldwide total to 2040, discounted at 8%, in 2024 USD.
+Price change is EUR's LFP cell price against the base case.
+
+| Benchmark | Added cost, billion USD | Price change 2030 / 2035 / 2040, USD/kWh |
+|---|---|---|
+| Extraction 10% | 0.9 (a) | 0.0 / 0.0 / 0.0 |
+| Single country at most 65% | 3.0 | 0.0 / +1.7 / +1.4 |
+| Recycling 25% | 6.3 | 0.0 / 0.0 / 0.0 |
+| Processing 40% | 25.8 | -0.1 / -0.2 / 0.0 |
+| All four | 29.3 (a) | -0.1 / +1.3 / +1.4 |
+
+(a) Leaves out 4.3 billion USD of penalty (`eu.CRMA_PENALTY`). The extraction benchmark is missed for manganese
+every year from 2030 to 2040, by 4 kt in 2030 rising to 16 kt in 2040; the other minerals meet it.
+
+- **Base price:** EUR's cells cost 36.3 / 29.4 / 25.2 USD/kWh in 2030 / 2035 / 2040 for LFP, and 51.7 / 46.6 / 40.3 for
+  high-nickel NMC.
+- **The reserve** with no closure saves under 0.05 billion USD, as expected of an option with nothing to insure against.
+- **The stand-in link** converged in all six settings (8 rounds at a fixed share, 15 under successive averages).
+
+**Read these with care:**
+
+- **EUR's cathode output starts at zero, which is wrong.** The 2023-2024 targets the model calibrates to give EUR no
+  cathode or pCAM output, while JRC reports 40 GWh a year of cathode capacity operating in both years
+  (`data/battery_eur/capacity.csv`, EA149 and EA162, not yet checked by a second reader). In the base case EUR makes
+  no LFP or high-nickel cathodes through 2040 (the run doesn't report low-nickel). The
+  recycling and processing benchmarks each start it in 2030, but how much of that is new to Europe can't be read from
+  this run, and their costs may move once the start is fixed.
+- **EUR builds no new cell plants.** Its output steps up to its 2024 nameplate, 176 GWh a year, in 2030 and stays
+  there to 2040. Why it steps up in that year has not been traced.
+- **The calibration is not unique** (docs/status.md). Against an earlier provisional run, whose calibration was not
+  pinned, objectives moved 0.3% and the added costs hardly at all, but EUR's 2029 cell output went from 36 to 41 GWh.
+  Don't read small differences, or one year's output, as findings.
+- **Some EUR values are still borrowed from ALLY**; the run's `calibration.json` lists them.
+
 ## Running it
 
 It runs on the cluster, not a desktop (Jones, 2026-12-15): `scripts/hpc/eu_horizon.slurm` (one node, one Gurobi
