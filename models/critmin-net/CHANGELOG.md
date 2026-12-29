@@ -41,7 +41,8 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
   - **The exchange with a European energy model**: `scripts/eu_link.py`, with demand in and EUR's cell price out, a
     damped loop and a stand-in energy model. It converges when the returned price matches the planned one, and
     stops a cycle rather than running to the cap.
-  - **The cluster job** `scripts/hpc/eu_horizon.slurm` runs the solver tests, then `scripts/eu_horizon.py`.
+  - **The cluster job** `scripts/hpc/eu_horizon.slurm` runs the solver tests, then `scripts/eu_horizon.py`. First clean
+    run 2026-12-29 (job 329951, PRELIMINARY): results and cautions in docs/eu-split.md.
 
 - **The battery model is no longer PRELIMINARY** (Jones, 2026-12-12): its structure is final, and three papers use
   it. Exports' `run.json` now carry `preliminary: false` and a `cost_note` (`battery.COST_NOTE`) saying several costs

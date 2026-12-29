@@ -1,6 +1,6 @@
 # critmin-net: where it stands
 
-A running summary, updated as work lands. Last updated **2026-12-15**: the European split, on branch eu-split.
+A running summary, updated as work lands. Last updated **2026-12-29**: the European split's first clean results.
 The details live in each network's own doc and in `CHANGELOG.md`; this page says where things are and what is next.
 
 critmin-net is built on Erick C. Jones Jr.'s formulation, from an early six-stage lithium prototype by Sara Alavi.
@@ -24,7 +24,7 @@ DOI; main now holds the unreleased 0.19.0. It has:
 | Model | State | Main sources |
 |---|---|---|
 | **Batteries** (lithium, nickel, cobalt, manganese, graphite to cells) | Calibrated to 2023-2024; forward to 2040 under policy. What paper 2 runs on. | USGS Mineral Commodity Summaries; IEA EV and critical-minerals outlooks; BNEF, Argonne BatPaC and NREL costs; company filings and feasibility studies; HTSUS and the Federal Register |
-| **Batteries, European split** (`regions.use("EUR")`, opt-in) | EUR (EU-27, UK, Norway) and OTHER_ALLY in place of ALLY; CRMA benchmarks, a reserve, and an exchange with a European energy model. Data being collected; first runs on the cluster. | As batteries, plus the European sources in `data/battery_eur/` |
+| **Batteries, European split** (`regions.use("EUR")`, opt-in) | EUR (EU-27, UK, Norway) and OTHER_ALLY in place of ALLY; CRMA benchmarks, a reserve, and an exchange with a European energy model. First clean cluster run 2026-12-29 (PRELIMINARY); results in `eu-split.md`. | As batteries, plus the European sources in `data/battery_eur/` |
 | **Base materials** (copper, aluminium, steel, manganese, phosphate) | Simple supply at a price. | USGS Mineral Commodity Summaries |
 | **Rare earths and magnets** (`ree.py`, PRELIMINARY) | Backcast 2023-2024 with nothing fitted to a year; forward to 2040, six scenarios. | USGS; IEA; Iluka's consultant averages; Lynas, MP Materials and other company reports; China's quotas |
 | **Texas retirement forecast** (tool #6, `retire.py`) | Materials leaving Texas's generators, storage, EVs and solar, 2026-2050, with estimated transformers. | EIA-860, AEO 2026, EV stock data, material intensities |
@@ -35,6 +35,19 @@ checked by a second reader (`verification_*.csv`). Observed 2023-2024 outcomes a
 
 Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
 
+## First European results (2026-12-29, PRELIMINARY)
+
+Cluster job 329951, from main at d946787. The table and all the cautions are in `eu-split.md`.
+
+- **Processing 40% at home is the expensive benchmark:** 25.8 billion USD to 2040 on its own, against 29.3 for
+  all four together (worldwide, discounted, 2024 USD). It barely moves Europe's cell price.
+- **The 65% single-country limit is what raises the price:** LFP cells cost 1.70 USD/kWh more in 2035, and the limit
+  adds 3.0 billion USD.
+- **Recycling 25% adds 6.3 billion USD** with almost no change in the cell price.
+- **Mining 10% at home is missed for manganese** every year from 2030 to 2040, even at a 100 USD/kg penalty.
+- **Don't read Europe's cathode output as a finding yet:** the model starts Europe at zero, but JRC reports about 40
+  GWh a year of cathode capacity operating in 2023 and 2024.
+
 ## What is left in the existing models
 
 - **Transformers:**
@@ -43,6 +56,8 @@ Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-
   - distribution imports: Mexico against the allies is decided by cost, and what buyers value beyond cost is not
     modelled;
   - US waits are about half the quoted lead times (nothing is built in a two-year backcast).
+- **Batteries, European split:** give Europe its existing cathode capacity (above); replace what is still borrowed
+  from the allies (`regions.borrowed()`: mostly lead times, lithium and cobalt mining costs, some capital costs).
 - **Rare earths:** separation and magnet capacity by country are thin in public sources; the stockpile buyers'
   price response is a placeholder.
 - **Batteries:** the structure is final (no longer PRELIMINARY, 2026-12-12); several costs are price spreads or single projects (`costs()` says which), the thinnest
@@ -77,8 +92,8 @@ Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-
 
 ## Next
 
-1. **The European split**: fill what EUR still borrows from ALLY, run it on the cluster, then couple it with a
-   European energy model (docs/eu-split.md).
+1. **The European split**: fix Europe's cathode start, fill what EUR still borrows from ALLY, rerun, then couple it
+   with a European energy model (docs/eu-split.md).
 1. **Transformer forward run to 2040** (local build first): builds with lead times, Texas and US demand, scenarios
    on tariffs, qualification, a domestic GOES expansion and amorphous cores.
 2. **Release 0.19.0** with its DOI.
