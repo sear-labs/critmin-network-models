@@ -150,16 +150,15 @@ every year from 2030 to 2040, by 4 kt in 2030 rising to 16 kt in 2040; the other
 
 **Read these with care:**
 
-- **Don't quote EUR's nickel-based cell price for 2023.** The cluster gives 130 USD/kWh in every case, where the desktop
-  gives 73 with the same inputs. The cause has not been found: on the desktop, changing 2023 demand by up to 1% or
-  using three other calibrations doesn't reproduce it. In the two cases compared (the base case and all four), the two
-  machines' prices agree to 0.02 USD/kWh from 2024 on, and the added cost of all four is the same.
+- **Don't quote this run's 2023 price for EUR's nickel-based cells** (130 USD/kWh). The calibration had added about 51
+  USD/kWh to every region's 2023 precursor cost, which decides nothing but the price (docs/battery-horizon.md). It is
+  fixed since (2026-12-29), and the desktop gives 72.5. On the desktop the fix leaves the added cost of all four at 28.4
+  billion USD; each benchmark alone waits for the next cluster run.
 - **EUR's 2023-2024 cathode share is an upper bound**, from one month of data (above).
 - **EUR builds no new cell plants.** Its output steps up to its 2024 nameplate, 176 GWh a year, in 2030 and stays
   there to 2040. Why it steps up in that year has not been traced.
-- **The calibration is not unique** (docs/status.md). Against an earlier provisional run, whose calibration was not
-  pinned, objectives moved 0.3% and the added costs hardly at all, but EUR's 2029 cell output went from 36 to 41 GWh.
-  Don't read small differences, or one year's output, as findings.
+- **One year's output is not a finding, above all before 2030.** Several plans cost nearly the same in those years
+  (docs/status.md), and this run used the calibration from before the fix.
 - **Some EUR values are still borrowed from ALLY**; the run's `calibration.json` lists them.
 
 ## Running it

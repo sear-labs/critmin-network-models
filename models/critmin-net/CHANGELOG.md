@@ -7,21 +7,21 @@ version and says why here.
 
 The two battery leftovers named after 0.18.0, Europe as an opt-in region, and one deliberate baseline move.
 
-- **The horizon's calibration runs on one Gurobi thread** (`horizon.CAL_THREADS = 1`), and the horizon baseline
-  moves, on purpose: `horizon_cost_steps_objective` goes from -5,358,617.70 to -5,341,755.16 (0.31%;
-  `tests/baseline/battery_0.16.0.json`, which now records its machine and versions).
-  - **Why:** calibrate() can meet its targets only to the curves' 1% price step. Within that step there are several
-    equally valid calibrations, and the solve path picked one: on the desktop, 1, 4 and 20 threads gave answers up
-    to 0.3% apart, and the cluster (44 CPUs) another, 0.09% from the old baseline. That is what failed cluster job
-    328480's baseline check.
-  - Pinned, the desktop gives one answer at every thread count and LP method tried. The cluster also repeats its
-    own at 1, 8 and its default threads, but a different one: -5,363,355.08, 0.40% from the desktop's (job 329204,
-    2026-12-26). Library versions don't explain it. So the baseline file stores one horizon number per operating
-    system, and each is checked against its own to 1e-6. This records the gap; making the calibration unique would
-    remove it.
-  - The battery one-period baseline does not move. The horizon's own solves (run(), build()) are not pinned: their
-    objective is the LP's optimum whatever the path.
-  - docs/battery-horizon.md's figures and numbers are from before the pin, and are within that 0.3%.
+- **The horizon's calibration no longer depends on the solver's path**, and the horizon baseline moves, on purpose:
+  `horizon_cost_steps_objective` goes from -5,358,617.70 (0.18.0) to -5,333,689.52 (0.47%).
+  - **What was wrong:** calibrate() held every region at exactly its observed share, so any amount added to every
+    region's offset was as valid as none, and the solver picked one. The desktop at 1, 4 and 20 threads differed by up
+    to 0.3%, the UTA cluster by 0.40% (jobs 328480 and 329204), and `Presolve=2` on the desktop added 1,809 USD/kWh, for
+    an objective 4.5 times the default's. In the European set the cluster added 51 USD/kWh to 2023 NMC precursor
+    (job 329962).
+  - **The fix:** the holds get 0.01% of room when the offsets are read (`horizon.HOLD_SLACK`), so the smallest offsets
+    are the answer. The fit to the observed shares is as good as before.
+  - **Effect,** against the calibration just before: objective 0.15%; cell prices down by up to 0.3 USD/kWh, mostly before 2030;
+    some of 2025-2026's nickel-based precursor moves between China and the allies, which cost nearly the same.
+  - Eight solver settings on the desktop now agree to 0.003%, so the baseline is one number for every machine, checked
+    to 1e-4. **Not yet confirmed on the cluster.**
+  - The solves also run on one Gurobi thread (`horizon.CAL_THREADS = 1`, 2026-12-22). The one-period baseline does not
+    move. docs/battery-horizon.md's figures and numbers are from before.
 
 - **Europe as a region of its own, opt-in** (`regions.use("EUR")`; docs/eu-split.md). EUR is EU-27 plus the UK and
   Norway, and OTHER_ALLY is the rest of ALLY. Off by default, and the default model is unchanged: load(), network() and

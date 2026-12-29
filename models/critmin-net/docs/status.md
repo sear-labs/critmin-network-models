@@ -49,8 +49,8 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
 - **Mining 10% at home is missed for manganese** every year from 2030 to 2040, even at a 100 USD/kg penalty.
 - **Without the benchmarks Europe's cathode output stays small:** 23 GWh a year in 2030, 33 in 2035 and 11 in 2040.
   With all four it reaches 299 GWh in 2040.
-- **Don't quote Europe's 2023 price for nickel-based cells:** the cluster gives 130 USD/kWh and the desktop 73, and the
-  cause isn't known. Prices from 2024 agree.
+- **Don't quote this run's 2023 price for Europe's nickel-based cells** (130 USD/kWh). It came from the calibration, since
+  fixed; the desktop now gives 72.5.
 
 ## What is left in the existing models
 
@@ -60,7 +60,7 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
   - distribution imports: Mexico against the allies is decided by cost, and what buyers value beyond cost is not
     modelled;
   - US waits are about half the quoted lead times (nothing is built in a two-year backcast).
-- **Batteries, European split:** find why the cluster's 2023 nickel cell price is off (above); replace what is still
+- **Batteries, European split:** rerun with the fixed calibration (below); replace what is still
   borrowed from the allies (`regions.borrowed()`: mostly lead times, lithium and cobalt mining costs, some capital
   costs).
 - **Rare earths:** separation and magnet capacity by country are thin in public sources; the stockpile buyers'
@@ -68,11 +68,13 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
 - **Batteries:** the structure is final (no longer PRELIMINARY, 2026-12-12); several costs are price spreads or single projects (`costs()` says which), the thinnest
   inputs, and the next to improve.
 - **Engine:** recipes that change by year; a unit for every good; lead times by stage are partly done.
-- **Calibration is not unique** (2026-12-22): the horizon's calibrate() meets its targets only to the curves' 1%
-  price step, so several calibrations fit equally well, and the solve path chose one (up to 0.3% in the cost case).
-  Pinned to one thread for now (0.19.0), which makes it repeatable on one machine. The desktop and the
-  cluster still differ by 0.40%, so each operating system has its own stored baseline (2026-12-29). The lasting fix makes it unique,
-  for example a tie-break in the held solves or finer steps in the observed years.
+- **Calibration: fixed on the desktop, to be confirmed on the cluster** (2026-12-29). calibrate() could add any shared
+  amount to every region's 2023-2024 cost, so machines and solver settings disagreed (0.40% between desktop and cluster).
+  It now returns the smallest offsets. Eight solver settings agree on the objective to 0.003%, and one baseline serves
+  every machine.
+- **Batteries, 2025-2029:** where nickel-based precursor is made in these years is close to a tie in cost, so the split
+  between regions can swing by half the world's low-nickel output between solver settings. It did before the
+  calibration fix too. From 2030 the splits agree to 0.2%. Don't quote a region's precursor output for 2025-2029.
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 
 ## New models, in the agreed order
@@ -97,7 +99,7 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
 
 ## Next
 
-1. **The European split**: trace the 2023 price, fill what EUR still borrows from ALLY, then couple it
+1. **The European split**: rerun with the fixed calibration, fill what EUR still borrows from ALLY, then couple it
    with a European energy model (docs/eu-split.md).
 1. **Transformer forward run to 2040** (local build first): builds with lead times, Texas and US demand, scenarios
    on tariffs, qualification, a domestic GOES expansion and amorphous cores.
