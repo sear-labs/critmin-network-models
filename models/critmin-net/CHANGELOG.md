@@ -24,7 +24,9 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
   - The solves also run on one Gurobi thread (`horizon.CAL_THREADS = 1`, 2026-12-22). The one-period baseline does not
     move.
   - docs/battery-horizon.md's 13 cases and its figures are rerun with it, and a new section says what not to quote. Its
-    192-run scenario set is still 0.15.0's.
+    192-run scenario set is rerun too: policy now explains less of where lithium (70% to 64% of the spread) and cobalt
+    (60% to 44%) are refined; cells, anode and lithium mining hold.
+  - scripts/hpc/battery_scenarios.slurm runs that set as a cluster job. Not yet run there.
 
 - **Europe as a region of its own, opt-in** (`regions.use("EUR")`; docs/eu-split.md). EUR is EU-27 plus the UK and
   Norway, and OTHER_ALLY is the rest of ALLY. Off by default, and the default model is unchanged: load(), network() and
