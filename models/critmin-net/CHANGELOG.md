@@ -19,7 +19,8 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
   - **Effect,** against the calibration just before: objective 0.15%; cell prices down by up to 0.3 USD/kWh, mostly before 2030;
     some of 2025-2026's nickel-based precursor moves between China and the allies, which cost nearly the same.
   - Eight solver settings on the desktop now agree to 0.003%, so the baseline is one number for every machine, checked
-    to 1e-4. **Not yet confirmed on the cluster.**
+    to 1e-4. The UTA cluster passes that check, and its European base case is 0.001% from the desktop's (job
+    329967).
   - The solves also run on one Gurobi thread (`horizon.CAL_THREADS = 1`, 2026-12-22). The one-period baseline does not
     move. docs/battery-horizon.md's figures and numbers are from before.
 
@@ -42,8 +43,8 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
     damped loop and a stand-in energy model. It converges when the returned price matches the planned one, and
     stops a cycle rather than running to the cap.
   - **The cluster job** `scripts/hpc/eu_horizon.slurm` runs the solver tests, then `scripts/eu_horizon.py`. First clean
-    run 2026-12-29 (job 329951, PRELIMINARY); rerun the same day with Europe's cathode plants (job 329958), which
-    docs/eu-split.md now reports, with its cautions.
+    run 2026-12-29 (job 329951, PRELIMINARY); rerun the same day with Europe's cathode plants and the
+    calibration fix (job 329967), which docs/eu-split.md now reports, with its cautions.
   - **Europe's cathode plants** (2026-12-29, after the first run): EUR starts with 1.9% of the world's nickel-based cathode
     and pCAM, taken from OTHER_ALLY, and 40 GWh a year of cathode plants, where it had none (`selected.csv`, EA149,
     EA162, EA435-EA438). `NAMEPLATE` now also takes a capacity pool (`cath_nmc`). EUR set only: the default
