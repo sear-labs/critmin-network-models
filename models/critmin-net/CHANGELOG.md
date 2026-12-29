@@ -16,8 +16,9 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
     328480's baseline check.
   - Pinned, the desktop gives one answer at every thread count and LP method tried. The cluster also repeats its
     own at 1, 8 and its default threads, but a different one: -5,363,355.08, 0.40% from the desktop's (job 329204,
-    2026-12-26). Library versions don't explain it. So the stored baseline holds on the desktop, and the 1e-6 check
-    fails on the cluster until it has its own or the calibration is made unique.
+    2026-12-26). Library versions don't explain it. So the baseline file stores one horizon number per operating
+    system, and each is checked against its own to 1e-6. This records the gap; making the calibration unique would
+    remove it.
   - The battery one-period baseline does not move. The horizon's own solves (run(), build()) are not pinned: their
     objective is the LP's optimum whatever the path.
   - docs/battery-horizon.md's figures and numbers are from before the pin, and are within that 0.3%.

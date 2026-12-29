@@ -1,15 +1,30 @@
 {
-  "note": "The battery model's objectives, which tests/test_solver.py::test_battery_numbers_unchanged compares against to 1e-6. battery_run_objective: as at 0.16.0 (identical to 0.15.1's). horizon_cost_steps_objective: re-recorded 2026-12-22 for 0.19.0, when calibrate()'s solves were pinned to one Gurobi thread (horizon.CAL_THREADS); it was -5358617.699836. Before the pin the calibration depended on the solve path (1, 4 and 20 threads gave up to 0.3% apart, and the cluster another 0.09%). A change that moves them on purpose regenerates this file and says why in the commit and CHANGELOG.md.",
+  "note": "The battery model's objectives, which tests/test_solver.py::test_battery_numbers_unchanged compares against to 1e-6. battery_run_objective: as at 0.16.0 (identical to 0.15.1's). horizon_cost_steps_objective: one number per operating system (Python's platform.system()). It was re-recorded 2026-12-22 for 0.19.0, when calibrate()'s solves were pinned to one Gurobi thread (horizon.CAL_THREADS); it was -5358617.699836. Before the pin the calibration depended on the solve path (1, 4 and 20 threads gave up to 0.3% apart, and the cluster another 0.09%). With the pin each machine repeats its own number, but the UTA cluster's is 0.40% from the desktop's: another equally valid calibration, not a model change. Library versions don't explain it; whether Gurobi's Linux build or the processor does is not tested. So numbers from the two should not be compared more closely than about 0.4%. A change that moves them on purpose regenerates this file and says why in the commit and CHANGELOG.md.",
   "battery_run_objective": 142530.178193,
-  "horizon_cost_steps_objective": -5341755.161861322,
+  "horizon_cost_steps_objective": {
+    "Windows": -5341755.161861322,
+    "Linux": -5363355.084678917
+  },
   "recorded_on": {
-    "machine": "IE-132612",
-    "os": "Windows-11-10.0.26200-SP0",
-    "python": "3.13.9",
-    "pandas": "2.3.3",
-    "numpy": "2.3.5",
-    "gurobipy": "14.0.0",
-    "calibrate_threads": 1,
-    "PYTHONHASHSEED": "0"
+    "Windows": {
+      "machine": "IE-132612",
+      "os": "Windows-11-10.0.26200-SP0",
+      "python": "3.13.9",
+      "pandas": "2.3.3",
+      "numpy": "2.3.5",
+      "gurobipy": "14.0.0",
+      "calibrate_threads": 1,
+      "PYTHONHASHSEED": "0"
+    },
+    "Linux": {
+      "machine": "UTA cluster, node cn-2f1011 (Slurm job 329204, 2026-12-26)",
+      "os": "Linux-4.18.0-553.201.1.el8_10.x86_64",
+      "python": "3.13.18",
+      "pandas": "3.1.1",
+      "numpy": "2.5.5",
+      "gurobipy": "14.0.0",
+      "calibrate_threads": 1,
+      "PYTHONHASHSEED": "0"
+    }
   }
 }

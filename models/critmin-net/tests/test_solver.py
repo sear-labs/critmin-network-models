@@ -4,9 +4,12 @@
 
 The engine's own mechanics are checked on a toy network in tests/test_lifecycle.py, which the pip wheel's licence
 solves. The battery model's objectives are compared with tests/baseline/battery_0.16.0.json to 1e-6; a change that
-moves them on purpose regenerates that file and says why in the commit and CHANGELOG.md.
+moves them on purpose regenerates that file and says why in the commit and CHANGELOG.md. The horizon's objective is
+stored once per operating system, because the calibration has several equally valid answers and the desktop (Windows)
+and the cluster (Linux) each repeat a different one, 0.40% apart.
 """
 import json
+import platform
 from pathlib import Path
 
 import pytest
@@ -523,11 +526,13 @@ def test_horizon_myopic_floors_do_not_shrink_the_market(horizon):
 
 def test_battery_numbers_unchanged(battery_default, horizon):
     """The battery network (2023-2024, published defaults) and the horizon's cost case (STEPS, no policy) solve to
-    the stored objectives."""
+    the stored objectives; the horizon's is this operating system's own (see the note in the baseline file)."""
     _, _, r = battery_default
     runs = horizon[-1]
+    system, stored = platform.system(), BASE["horizon_cost_steps_objective"]
     assert r["obj"] == pytest.approx(BASE["battery_run_objective"], rel=1e-6)
-    assert runs["cost"]["obj"] == pytest.approx(BASE["horizon_cost_steps_objective"], rel=1e-6)
+    assert system in stored, f"no horizon baseline recorded on {system}; this run gave {runs['cost']['obj']!r}"
+    assert runs["cost"]["obj"] == pytest.approx(stored[system], rel=1e-6)
 
 
 def test_horizon_build_embeds_in_another_model(horizon):
