@@ -67,6 +67,19 @@ def test_eur_has_its_own_capacity_and_borrows_the_rest(both):
     assert all(n[-1] != 'ALLY' for n in ic)
 
 
+def test_eur_starts_with_its_own_cathode_plants(both):
+    """IEA's chart names no European cathode; Europe's share and its plants' size are its own (selected.csv)."""
+    share, ic = both[1]["share"], both[3]["init_cap"]
+    for s in ('cath', 'pcam'):
+        for c in ('nmc_hi', 'nmc_lo'):
+            assert share[s, c, 'EUR', 2024] == pytest.approx(0.0193)
+            assert share[s, c, 'EUR', 2024] + share[s, c, 'OTHER_ALLY', 2024] == pytest.approx(both[0]["share"][s, c, 'ALLY', 2024])
+    nmc = {y: sum(v.get(y, 0.0) for n, v in ic.items() if n[0] == 'cath' and n[2].startswith('nmc') and n[-1] == 'EUR')
+           for y in (2025, 2030)}
+    assert 0.8 * 40 < nmc[2025] <= 40 and 0 < nmc[2030] <= nmc[2025]        # 40 GWh, less retirement
+    assert sum(v.get(2030, 0.0) for n, v in ic.items() if n[0] == 'cath' and n[2] == 'lfp' and n[-1] == 'EUR') == 0
+
+
 def test_tariff_layers_follow_the_set(both):
     tf = both[5]
     assert ('cell', 'EUR', 'US') in tf and ('cell', 'OTHER_ALLY', 'US') in tf and ('cell', 'ALLY', 'US') not in tf

@@ -43,6 +43,11 @@ with its results. That list is the data still to collect.
 
 - *Shares and capacity:* EUR's share of world cell output and of EV battery demand, and its cell nameplate (JRC/BMI,
   IEA, plus the UK's and Norway's plants).
+- *Cathode and pCAM (2026-12-29):* EUR makes 1.9% of the world's nickel-based cathode in 2023-2024 and has 40 GWh a
+  year of plants (JRC). IEA's chart, the source for the other regions, names no European share. The 1.9% is SMM's 6% for
+  "Europe and other regions" of the cathode made outside China, times that output's share of the world's, so it is an
+  upper bound from one month of 2024. It gives 12.7 GWh in 2024, 32% of the plants, close to Europe's cell plants
+  (JRC: 33.5%). pCAM follows cathode, as everywhere in the model.
 - *Operating costs:* Stanford GSB's German labour and electricity for pCAM, cathode and cells (13.5 USD/kWh for cells
   against Korea's 6.6 and China's 3.2), and its German/Chinese pCAM ratio (4.0) for refining, iron phosphate and anode;
   Europe/China recycling ratios; lithium refining from a German study; Kevitsa's nickel mining cost (Finland).
@@ -113,6 +118,9 @@ Cluster job 329951, from main at d946787; its solver tests passed first. Each be
 four together. Added cost is against the base case: the worldwide total to 2040, discounted at 8%, in 2024 USD.
 Price change is EUR's LFP cell price against the base case.
 
+**This run is from before EUR's cathode plants were added** (the first caution below), so its recycling, processing and
+all-four costs will change with the next cluster run.
+
 | Benchmark | Added cost, billion USD | Price change 2030 / 2035 / 2040, USD/kWh |
 |---|---|---|
 | Extraction 10% | 0.9 (a) | 0.0 / 0.0 / 0.0 |
@@ -131,12 +139,13 @@ every year from 2030 to 2040, by 4 kt in 2030 rising to 16 kt in 2040; the other
 
 **Read these with care:**
 
-- **EUR's cathode output starts at zero, which is wrong.** The 2023-2024 targets the model calibrates to give EUR no
-  cathode or pCAM output, while JRC reports 40 GWh a year of cathode capacity operating in both years
-  (`data/battery_eur/capacity.csv`, EA149 and EA162, not yet checked by a second reader). In the base case EUR makes
-  no LFP or high-nickel cathodes through 2040 (the run doesn't report low-nickel). The
-  recycling and processing benchmarks each start it in 2030, but how much of that is new to Europe can't be read from
-  this run, and their costs may move once the start is fixed.
+- **EUR's cathode output started at zero in this run, which was wrong; fixed since (2026-12-29).** A short check on the
+  desktop, before and after the fix, base case and all four benchmarks only:
+  - EUR makes 13 GWh of nickel-based cathode in 2024 and 23 GWh in 2030 in the base case, instead of none.
+  - All four benchmarks together cost 28.4 billion USD instead of 29.3, leaving out the penalty.
+  - EUR's cell prices from 2030 barely move in the base case (under 0.1 USD/kWh), and by under 0.5 with all four in 2030,
+    2035 and 2040. Before 2030 its high-nickel cells cost more: 2.3 USD/kWh in 2023, shrinking to 0.5 in 2029.
+  - Each benchmark alone waits for the cluster run.
 - **EUR builds no new cell plants.** Its output steps up to its 2024 nameplate, 176 GWh a year, in 2030 and stays
   there to 2040. Why it steps up in that year has not been traced.
 - **The calibration is not unique** (docs/status.md). Against an earlier provisional run, whose calibration was not

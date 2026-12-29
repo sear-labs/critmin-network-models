@@ -45,8 +45,9 @@ Cluster job 329951, from main at d946787. The table and all the cautions are in 
   adds 3.0 billion USD.
 - **Recycling 25% adds 6.3 billion USD** with almost no change in the cell price.
 - **Mining 10% at home is missed for manganese** every year from 2030 to 2040, even at a 100 USD/kg penalty.
-- **Don't read Europe's cathode output as a finding yet:** the model starts Europe at zero, but JRC reports about 40
-  GWh a year of cathode capacity operating in 2023 and 2024.
+- **These costs are from before a fix, and will change:** the run started Europe with no cathode plants, where JRC
+  reports about 40 GWh a year. That is now in the model. A desktop check puts all four benchmarks at 28.4 billion USD
+  instead of 29.3; the cluster rerun is still to do.
 
 ## What is left in the existing models
 
@@ -56,7 +57,7 @@ Cluster job 329951, from main at d946787. The table and all the cautions are in 
   - distribution imports: Mexico against the allies is decided by cost, and what buyers value beyond cost is not
     modelled;
   - US waits are about half the quoted lead times (nothing is built in a two-year backcast).
-- **Batteries, European split:** give Europe its existing cathode capacity (above); replace what is still borrowed
+- **Batteries, European split:** rerun with Europe's cathode plants (above); replace what is still borrowed
   from the allies (`regions.borrowed()`: mostly lead times, lithium and cobalt mining costs, some capital costs).
 - **Rare earths:** separation and magnet capacity by country are thin in public sources; the stockpile buyers'
   price response is a placeholder.
@@ -92,7 +93,7 @@ Cluster job 329951, from main at d946787. The table and all the cautions are in 
 
 ## Next
 
-1. **The European split**: fix Europe's cathode start, fill what EUR still borrows from ALLY, rerun, then couple it
+1. **The European split**: rerun with Europe's cathode plants, fill what EUR still borrows from ALLY, then couple it
    with a European energy model (docs/eu-split.md).
 1. **Transformer forward run to 2040** (local build first): builds with lead times, Texas and US demand, scenarios
    on tariffs, qualification, a domestic GOES expansion and amorphous cores.

@@ -43,7 +43,7 @@ RUNS = {
 }
 LINKS = [(e, d) for e in (0.5, 1.0, 2.0) for d in ("msa", "0.5")]
 SHOW = [('mine', 'Li'), ('mine', 'Ni'), ('refine', 'Li'), ('refine', 'Ni'), ('refine', 'Co'), ('anode', 'anode'),
-        ('cath', 'lfp'), ('cath', 'nmc_hi'), ('cell', 'cell')]
+        ('cath', 'lfp'), ('cath', 'nmc_hi'), ('cath', 'nmc_lo'), ('cell', 'cell')]
 
 _CAL = {}
 

@@ -841,8 +841,8 @@ def network(inputs, years=None, knobs=None, cal=None, policy=None):
         pc_all[s] = pc
 
     # ---- existing capacity: nameplate where known, retiring at its stage's rate; pooled where plants are shared
-    for (s, r), v in NAMEPLATE.items():
-        nodes = [p + (r,) for p in net["processes"] if p[0] == s]
+    for (s, r), v in NAMEPLATE.items():            # s: a stage, or a capacity pool (_pool_of: cath_nmc)
+        nodes = [p + (r,) for p in net["processes"] if s in (p[0], _pool_of(p))]
         for n in nodes:
             for y in later:
                 ic[n][y] = 0.0
