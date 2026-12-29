@@ -54,6 +54,7 @@ import pandas as pd
 from . import battery as B
 from . import curves as C
 from . import network as N
+from . import regions as R
 
 YEARS = list(range(2023, 2041))
 DATA = N.RAW / "battery_horizon"
@@ -61,7 +62,7 @@ RATE, LIFE_YEARS = 0.08, 25
 CRF = RATE * (1 + RATE) ** LIFE_YEARS / ((1 + RATE) ** LIFE_YEARS - 1)
 STORAGE_HOURS = 3.0          # IEA 2030: about 382 GWh added (D343-D346) on about 130 GW (D318, D320)
 CELL_SCRAP = {2023: 0.10, 2024: 0.094, 2030: 0.06}       # battery.LOSSES, then IEA GEVO 2024's 6% in 2030, held
-US_ALLY = ('US', 'ALLY')
+US_ALLY = ('US', 'ALLY')                                # LLNL's; regions.allies() for the active set
 ONSHORE = {2030: 0.40, 2040: 0.60}                      # floor on US+ALLY's share of their own demand, straight between
 
 # Capital cost per unit of yearly capacity: USD per kg (M USD per kt) or per kWh (M USD per GWh); SPC as ROW where
@@ -81,7 +82,7 @@ def capex(intensity):
     (the anode's per-kWh cost is per kg of graphite at the chemistries' mean graphite intensity)."""
     hard, top = 55.0, 28.0         # lithium hard rock, IEA GCMO 2025: rest of world (U25), top producer Australia (U24)
     c = {('mine_Li', r): hard for r in B.REGIONS}                # (brine costs more per capacity: U7, U8)
-    c['mine_Li', 'ALLY'] = top
+    c['mine_Li', 'ALLY'] = top                                  # (EUR: OTHER_ALLY's, CAPEX in EUR_OWN)
     for r in B.REGIONS:
         c['refine_Li', r] = 60.0 if r == 'CHN' else 103.0       # IEA: top refiner China (U90), the rest (U91)
         c['mine_Ni', r] = 38.5 if r == 'ROW' else 68.5          # IEA: top producer Indonesia (U50), the rest (U34)
@@ -97,12 +98,27 @@ def capex(intensity):
     g = sum(i['graphite'] for i in intensity.values()) / len(intensity)
     fepo4 = B.FEPO4_PER_LI * intensity['lfp']['Li']             # kg FePO4 per kWh
     for r in B.REGIONS:
-        a = r if r in _ACTM['cell'] else 'ROW'
+        a = r if r in _ACTM['cell'] else R.PARENT.get(r) if R.PARENT.get(r) in _ACTM['cell'] else 'ROW'
+        if a != r and r in R.PARENT:
+            R.BORROWED.add(('CAPEX:_ACTM', r))
         c['cell', r] = _ACTM['cell'][a]
         c['cath', r] = _ACTM['cath'][a]
         c['anode', r] = _ACTM['anode'][a] / g
         c['pcam_nmc', r] = PCAM_TO_CAM * _ACTM['cath'][a]
         c['pcam_lfp', r] = FEPO4_CAPEX * fepo4 * _ACTM['cath'][a] / _ACTM['cath']['CHN']
+    if 'ALLY' not in B.REGIONS:                  # EUR: ALLY's own values to their side; the generic ones stay
+        for key in [x for x in c if x[-1] == 'ALLY']:
+            o = EUR_OWN['CAPEX'].get(key)
+            v = c.pop(key)
+            for s in ('EUR', 'OTHER_ALLY'):
+                if o and s == o[0]:
+                    c[key[0], s] = v
+                elif (key[0], s) not in c and (not o or o[1]):
+                    c[key[0], s] = v
+                    R.BORROWED.add((f"CAPEX:{key[0]}", s))
+    if 'EUR' in B.REGIONS:                       # EUR's and OTHER_ALLY's own (battery_eur/selected.csv)
+        from . import eu
+        c.update({(row['key'], row['region']): row['value'] for row in eu.values('table') if row['table'] == 'CAPEX'})
     return c
 
 
@@ -166,7 +182,8 @@ def load(scenario="STEPS"):
            2030: sum(val(f"D{i}") for i in (range(8, 12) if stp else range(4, 8))),
            2035: sum(val(f"D{i}") for i in (range(16, 20) if stp else range(12, 16)))}
     tot[2040] = 2 * tot[2035] - tot[2030]
-    reg = ['CHN', 'ALLY', 'US', 'ROW', 'ALLY']              # China, EU, US, other EMDEs, other AEs (as battery.load())
+    eu, oae = ('ALLY', 'ALLY') if 'ALLY' in B.REGIONS else ('EUR', 'OTHER_ALLY')
+    reg = ['CHN', eu, 'US', 'ROW', oae]                     # China, EU, US, other EMDEs, other AEs (as battery.load())
     first = {2025: 20, 2030: 30 if stp else 25, 2035: 40 if stp else 35}
     share = {}
     for y, i0 in first.items():
@@ -177,8 +194,11 @@ def load(scenario="STEPS"):
         share[y] = {r: v / t for r, v in s.items()}
     share[2040] = share[2035]
     mix25 = {}
-    for r, i0 in (('CHN', 49), ('ROW', 52), ('ALLY', 55), ('US', 58)):   # low-nickel, mid/high-nickel, LFP
+    for r, i0 in (('CHN', 49), ('ROW', 52), (eu, 55), ('US', 58)):   # low-nickel, mid/high-nickel, LFP
         mix25[r] = {'nmc_lo': val(f"D{i0}"), 'nmc_hi': val(f"D{i0 + 1}"), 'lfp': val(f"D{i0 + 2}")}
+    if oae != eu:                                        # other AEs at the EU's mix, as ALLY is (listed)
+        mix25[oae] = mix25[eu]
+        R.BORROWED.add(('ev chemistry mix 2025', oae))
     world = {2024: dict(lo=val("D279"), hi=val("D280"), lfp=val("D281"), mn=0.0, na=0.0),
              2030: dict(lo=val("D282"), hi=val("D283"), mn=val("D284"), lfp=val("D285"), na=val("D286")),
              2035: dict(lo=0.0, hi=val("D287"), mn=val("D288"), lfp=val("D289"), na=val("D290")),
@@ -224,7 +244,7 @@ def load(scenario="STEPS"):
                               and rr == r) / st_li[2024] for r in B.REGIONS}}
     for y, i0, prev in ((2030, 301, None), (2035, 305, 301)):
         s = {}
-        for k, r in enumerate(['CHN', 'US', 'ALLY', 'ROW']):
+        for k, r in enumerate(['CHN', 'US', eu, 'ROW']):   # IEA's Europe; Japan, Korea and Australia in its rest of world
             s[r] = val(f"D{i0 + k}") - (val(f"D{prev + k}") if prev else 0.0)
         t = sum(s.values())
         st_share[y] = {r: s.get(r, 0.0) / t for r in B.REGIONS}
@@ -496,6 +516,86 @@ PYRO = dict(recovery={'Ni': 0.98, 'Co': 0.98},
             capex={r: v * _KG_NMC * _CPI_2017 for r, v in _PYRO_CAPEX.items()},     # USD per kWh of black mass a year
             lead=None,                                                              # None: LEAD['refine']
             capacity={'ALLY': 7000.0 / _KG_NMC / 1000.0})                           # GWh-equivalent a year
+
+# ---- 0.19.0: the EUR region set (regions.py). How each table's ALLY value splits between EUR (the EU-27, the UK and
+# Norway) and OTHER_ALLY. A value that describes one side's plants or mines is that side's alone ("own"); a quantity
+# that adds up two sides is divided ("split", with its source); any other value (a cost, a lead time) is borrowed by
+# the side with none of its own and listed by regions.borrowed().
+EUR_SPLIT = {
+    'NAMEPLATE': {('cell', 'ALLY'): {'EUR': 200.0, 'OTHER_ALLY': 85.0}},   # the comment above: the EU 0.2 TWh; Japan
+                                                                           # and Korea the rest (0.1 less India, Indonesia)
+    'HYDROMET_MT': {'ALLY': {'EUR': 0.04, 'OTHER_ALLY': 0.12}},            # IEA: Europe 0.04, Korea 0.12 (P168-P172)
+}
+EUR_OWN = {                     # {table: {key or None (every ALLY key): (owner, whether the other side borrows)}}
+    'OPERATIONS': {None: ('OTHER_ALLY', False)},     # Australia's lithium, Vale's Canadian nickel
+    'EXPANSION': {None: ('OTHER_ALLY', False)},      # Australia, Canada
+    'ROYALTY': {None: ('OTHER_ALLY', False)},        # Western Australia's
+    'GREENFIELD': {None: ('OTHER_ALLY', True)},      # Australian and Canadian projects; EUR borrows (listed)
+    'HYDROMET_CAPEX': {None: ('EUR', True)},         # a European plant (E194)
+    'PYRO_COST': {None: ('OTHER_ALLY', True)},       # EverBatt's Korea run
+    'PYRO_CAP': {None: ('EUR', False)},              # Umicore Hoboken
+    'LEAD:cath': {None: ('EUR', True)},              # T62, a European pCAM plant
+    'CAPEX': {('mine_Li', 'ALLY'): ('OTHER_ALLY', False),        # IEA's top producer, Australia
+              ('mine_graphite', 'ALLY'): ('OTHER_ALLY', True)},  # Canada (U58)
+}
+
+
+def _regional(table, what):
+    """The table for the active region set: as it is under LLNL; under EUR, each ALLY entry (key ALLY or (..., ALLY))
+    goes to EUR and OTHER_ALLY by EUR_SPLIT and EUR_OWN, else borrowed by both (regions.BORROWED)."""
+    if 'ALLY' in R.names():
+        return table
+    split, own = EUR_SPLIT.get(what, {}), EUR_OWN.get(what, {})
+    out, borrow = {}, []
+    for key, v in table.items():
+        r = key if isinstance(key, str) else key[-1]
+        if r != 'ALLY':
+            out.setdefault(key, v)
+            continue
+        at = (lambda s: s) if isinstance(key, str) else (lambda s, key=key: key[:-1] + (s,))
+        if key in split:
+            for s, x in split[key].items():
+                out[at(s)] = x
+            continue
+        o = own.get(key, own.get(None))
+        if o:
+            out[at(o[0])] = v
+            if o[1]:
+                borrow.append((at('OTHER_ALLY' if o[0] == 'EUR' else 'EUR'), v))
+        else:
+            borrow += [(at('EUR'), v), (at('OTHER_ALLY'), v)]
+    for k2, v in borrow:                           # after every own value, so none is overwritten
+        if k2 not in out:
+            out[k2] = v
+            R.BORROWED.add((what, k2 if isinstance(k2, str) else k2[-1]))
+    return out
+
+
+def _tables():
+    """The region-keyed tables for the active set (EUR_SPLIT, EUR_OWN)."""
+    pyro = dict(PYRO, opex=_regional(PYRO["opex"], 'PYRO_COST'), capex=_regional(PYRO["capex"], 'PYRO_COST'),
+                capacity=_regional(PYRO["capacity"], 'PYRO_CAP'))
+    hm = _regional(HYDROMET_MT, 'HYDROMET_MT')
+    own = {}                                      # EUR's and OTHER_ALLY's own (battery_eur/selected.csv)
+    if 'EUR' in B.REGIONS:
+        from . import eu
+        for row in eu.values('table'):
+            own.setdefault(row['table'], {})[(row['key'], row['region']) if row['key'] else row['region']] = row['value']
+    hm.update(own.get('HYDROMET_MT', {}))
+    pyro["capacity"].update(own.get('PYRO_CAP', {}))
+    return dict(OPERATIONS=_regional(OPERATIONS, 'OPERATIONS'), EXPANSION=_regional(EXPANSION, 'EXPANSION'),
+                ROYALTY={**_regional(ROYALTY, 'ROYALTY'), **own.get('ROYALTY', {})},
+                GREENFIELD={**_regional(GREENFIELD, 'GREENFIELD'), **own.get('GREENFIELD', {})},
+                HYDROMET_CAPEX={**_regional(HYDROMET_CAPEX, 'HYDROMET_CAPEX'), **own.get('HYDROMET_CAPEX', {})},
+                HYDROMET_CAP={r: mt * 1000.0 / KG_CELL_PER_KWH for r, mt in hm.items()},
+                NAMEPLATE={**_regional(NAMEPLATE, 'NAMEPLATE'), **own.get('NAMEPLATE', {})}, PYRO=pyro,
+                LEAD={s: {**_regional(v, f"LEAD:{s}"), **{r: int(x) for r, x in own.get(f"LEAD:{s}", {}).items()}}
+                      for s, v in LEAD.items()})
+CAL_THREADS = 1                    # calibrate()'s solves: one Gurobi thread, so a machine repeats its own calibration
+                                   # (the targets can be met only to the curves' 1% price step, and inside that step the
+                                   # thread count picked which of several equally good calibrations a solve returned: up
+                                   # to 0.3% in the horizon cost case between 1, 4 and 20 threads; Jones, 2026-12-22. Machines can still differ: the UTA
+                                   # cluster's pinned answer is 0.40% from the desktop's, job 329204)
 CAL_ROUNDS = 8                     # calibrate(): refinement rounds, and the miss allowed, a share of the stage's output
 CAL_TOL = {None: 0.005, ('mine', 'graphite'): 0.04}   # graphite mining misses by up to 3.5% with rules of origin in
                                                       # the observed years: the split of anode between natural and
@@ -602,6 +702,8 @@ def _extend(net, params, years, pyro=True):
     mass of a nickel chemistry smelted to an alloy that goes to refining as mined nickel (cobalt with it as a
     co-product), lithium and manganese lost to slag (PYRO); (iii) royalties on every mining cost (ROYALTY)."""
     Y = list(years)
+    T = _tables()
+    ROYALTY, EXPANSION, PYRO, LEAD = T["ROYALTY"], T["EXPANSION"], T["PYRO"], T["LEAD"]
     pc, vc, fc = net["cost"]['mine']
     ic = params["init_cap"]
     for (m, r), roy in ROYALTY.items():
@@ -702,6 +804,9 @@ def network(inputs, years=None, knobs=None, cal=None, policy=None):
     that). policy: policy() options (tariffs and production credits), or None."""
     k = {**KNOBS, **(knobs or {})}
     Y = list(years or YEARS)
+    T = _tables()
+    (OPERATIONS, ROYALTY, GREENFIELD, HYDROMET_CAPEX, HYDROMET_CAP, NAMEPLATE, LEAD) = (
+        T[x] for x in ('OPERATIONS', 'ROYALTY', 'GREENFIELD', 'HYDROMET_CAPEX', 'HYDROMET_CAP', 'NAMEPLATE', 'LEAD'))
     cx = capex(inputs["intensity"])
     # capital is charged to the horizon's end even in a myopic window (charge_to): a plant, once built, is paid for
     # whether or not the window sees the years it serves (0.15.1; charged only to the window's end, a plant built in
@@ -949,10 +1054,12 @@ def _pool_coef(net, n):
     return 1.0
 
 
-def _solve(net, params, bkw, env=None, holds=None, fix=None):
+def _solve(net, params, bkw, env=None, holds=None, fix=None, threads=None):
     import gurobipy as gp
     from gurobipy import GRB, quicksum
     m = gp.Model(env=env); m.Params.OutputFlag = 0
+    if threads is not None:
+        m.Params.Threads = threads
     obj, h = N.build(m, params, net=net, **bkw)
     hc = {}
     for key, (nodes, x) in (holds or {}).items():
@@ -970,6 +1077,7 @@ def calibrate(inputs, knobs=None, env=None):
     observed share of the model's total, the totals iterated until they settle; the hold's dual is the offset, added
     to that region's curve, so it makes its observed output at the observed costs. Then the reference prices for the
     demand curves (each good's price in each region in 2024) and what each region bought of the base materials.
+    Its solves run on CAL_THREADS threads, so a machine repeats its own result; machines can differ.
     Returns dict(offset, target, price, buy, iterations)."""
     from gurobipy import GRB
     net, params, bkw, _, info = network(inputs, years=B.YEARS, knobs=knobs)
@@ -984,7 +1092,7 @@ def calibrate(inputs, knobs=None, env=None):
         for (g, r, y) in obs:
             t[g, y] = t.get((g, y), 0.0) + sum(h["prod"][n, y].X for n in nodes[g, r])
         return t
-    m, h, _ = _solve(net, params, bkw, env)
+    m, h, _ = _solve(net, params, bkw, env, threads=CAL_THREADS)
     if m.Status != GRB.OPTIMAL:
         raise RuntimeError(f"horizon.calibrate: the unheld solve ended with status {m.Status}")
     tot = totals(h)
@@ -992,7 +1100,7 @@ def calibrate(inputs, knobs=None, env=None):
         target = {key: obs[key] / otot[key[0], key[2]] * tot[key[0], key[2]] if otot[key[0], key[2]] else 0.0
                   for key in obs}
         holds = {key: (nodes[key[0], key[1]], x) for key, x in target.items()}
-        m, h, hc = _solve(net, params, bkw, env, holds=holds)
+        m, h, hc = _solve(net, params, bkw, env, holds=holds, threads=CAL_THREADS)
         if m.Status != GRB.OPTIMAL:
             raise RuntimeError(f"horizon.calibrate: a held solve ended with status {m.Status}")
         t1 = totals(h)
@@ -1011,17 +1119,18 @@ def calibrate(inputs, knobs=None, env=None):
         gtot[g, y] = gtot.get((g, y), 0.0) + x
     for rounds in range(1, CAL_ROUNDS + 1):
         net, params, bkw, _, _ = network(inputs, years=B.YEARS, knobs=knobs, cal=cal)
-        m, h, _ = _solve(net, params, bkw, env)
+        m, h, _ = _solve(net, params, bkw, env, threads=CAL_THREADS)
         miss = max(abs(sum(h["prod"][n, key[2]].X for n in nodes[key[0], key[1]]) - x) / gtot[key[0], key[2]]
                    / CAL_TOL.get(key[0], CAL_TOL[None]) for key, x in target.items() if gtot[key[0], key[2]] > 0)
         if miss < 1.0:                             # every group within its tolerance
             break
-        m, h, hc = _solve(net, params, bkw, env, holds={key: (nodes[key[0], key[1]], x) for key, x in target.items()})
+        m, h, hc = _solve(net, params, bkw, env, holds={key: (nodes[key[0], key[1]], x) for key, x in target.items()},
+                          threads=CAL_THREADS)
         for key, c in hc.items():
             offset[key] = offset.get(key, 0.0) + max(0.0, -c.Pi) / h["weight"](key[2])
     cal["rounds"], cal["miss"] = rounds, miss
     net, params, bkw, _, _ = network(inputs, years=B.YEARS, knobs=knobs, cal=cal)
-    m, h, _ = _solve(net, params, bkw, env)        # the calibrated observed years, unheld: prices and purchases
+    m, h, _ = _solve(net, params, bkw, env, threads=CAL_THREADS)        # the calibrated observed years, unheld: prices and purchases
     y0 = max(B.YEARS)
     others = {g for (g, _, _) in inputs["other"]}
     for (g, r, y), c in h["bal_all"].items():
@@ -1143,7 +1252,7 @@ def onshore_floor(m, h, inputs, floor=None, penalty=None):
         if y < min(fl):
             continue
         world = sum(v for k, v in D.items() if k[3] == y)
-        mine = sum(v for k, v in D.items() if k[3] == y and k[2] in US_ALLY)
+        mine = sum(v for k, v in D.items() if k[3] == y and k[2] in R.allies())
         f = _line(fl, y) * mine / world
         groups = {}
         for (n, yy), v in h["prod"].items():
@@ -1154,13 +1263,13 @@ def onshore_floor(m, h, inputs, floor=None, penalty=None):
             s = m.addVar() if penalty else 0.0
             if penalty:
                 h.setdefault("floor_short", {})[g, y] = s
-            out[g, y] = m.addConstr(quicksum(v for n, v in nv if n[-1] in US_ALLY) + s >= f * quicksum(v for _, v in nv))
+            out[g, y] = m.addConstr(quicksum(v for n, v in nv if n[-1] in R.allies()) + s >= f * quicksum(v for _, v in nv))
     pen = quicksum(penalty * h["weight"](y) * s for (g, y), s in h.get("floor_short", {}).items()) if penalty else 0.0
     return out, pen
 
 
 def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, knobs=None, policy=None,
-          extra_demand=None, limits=None, cap_max=None, tariffs=None):
+          extra_demand=None, limits=None, cap_max=None, tariffs=None, import_cap=None, reserve=None, crma=None):
     """Add the horizon to gurobipy model m, so another model (an energy model) can share the solve. Returns (objective,
     handles, info): network.build()'s handles, and info = dict(net, params, bkw, need, audit, floors), floors the
     onshoring floors' constraints. run() solves one of these; call it the same way.
@@ -1173,6 +1282,11 @@ def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, kno
       cap_max       {node: ceiling or {year: ceiling}} on capacity; replaces the horizon's for a node it names
       tariffs       {(stage, exporter, importer) or (stage, good, exporter, importer): {year: rate}}; the higher of
                     this and policy's rate, year by year
+      import_cap    network.build()'s {(stage, good, exporter, importer): share or {year: share}} (against the
+                    importer's final demand), added to the horizon's
+      reserve       a stockpile spec, or a list of them, beside the horizon's yards (eu.reserve(): a strategic
+                    reserve); their (stage, region) pairs must not overlap the yards' (eol, shred)
+      crma          dict(targets=..., penalty=..., from_year=...) for eu.crma_constraints() (EUR region set only)
     """
     if scenario not in ("cost", "onshore"):
         raise ValueError(f"scenario: 'cost' or 'onshore', got {scenario!r}")
@@ -1203,6 +1317,12 @@ def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, kno
             for y, v in by.items():
                 cur[y] = max(cur.get(y, 0.0), v)
         bkw["tariffs"] = tf
+    if import_cap:
+        bkw["import_cap"] = {**(bkw.get("import_cap") or {}), **import_cap}
+    if reserve:
+        cur = bkw.get("stockpile")
+        bkw["stockpile"] = (([] if cur is None else [cur] if isinstance(cur, dict) else list(cur))
+                            + ([reserve] if isinstance(reserve, dict) else list(reserve)))
     report = audit(net, bkw, years, strict=k.get("strict", True))
     obj, h = N.build(m, params, net=net, **bkw)
     fl, fpen = (onshore_floor(m, h, inputs, floor, k["floor_penalty"]) if scenario == "onshore" else ({}, 0.0))
@@ -1212,15 +1332,22 @@ def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, kno
         drc_cobalt_quota(m, h, policy.get("drc_quota_kt"))
     if k.get("co_from_cu"):
         drc_copper_cobalt(m, h, inputs, k["co_from_cu"])
-    return obj + fpen, h, dict(net=net, params=params, bkw=bkw, need=need, audit=report, floors=fl)
+    cr, cpen = {}, 0.0
+    if crma is not None:
+        from . import eu
+        cr, cpen = eu.crma_constraints(m, h, net, inputs, targets=crma.get("targets"),
+                                       penalty=crma.get("penalty", eu.CRMA_PENALTY),
+                                       from_year=crma.get("from_year", eu.CRMA_FROM))
+    return obj + fpen + cpen, h, dict(net=net, params=params, bkw=bkw, need=need, audit=report, floors=fl, crma=cr)
 
 
 def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=None, knobs=None, policy=None,
-        foresight=None):
+        foresight=None, **build_kw):
     """Solve the horizon and summarise. scenario: "cost" or "onshore"; demand: "STEPS" or "CPS"; policy: policy()
     options, or None for none. foresight: None (perfect, every year at once) or a number of years: myopic, solving
     from each year with that many years in view and fixing what was built before it. cal: calibrate()'s result
-    (computed if not given). Returns dict(status, obj, cost, value, prod and cap {(stage, key, region, year): units},
+    (computed if not given). build_kw: more of build()'s options (extra_demand, limits, cap_max, tariffs, import_cap,
+    reserve, crma), passed on. Returns dict(status, obj, cost, value, prod and cap {(stage, key, region, year): units},
     built {(stage, key, region, year online): units}, served {(good, region, year): units}, short, floors' duals)."""
     from gurobipy import GRB
     if scenario not in ("cost", "onshore"):
@@ -1233,7 +1360,8 @@ def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=
         years = YEARS if t is None else [y for y in YEARS if y <= min(max(YEARS), t + foresight - 1)]
         import gurobipy as gp
         m = gp.Model(env=env); m.Params.OutputFlag = 0
-        obj, h, bi = build(m, scenario, inputs=inputs, cal=cal, years=years, floor=floor, knobs=knobs, policy=policy)
+        obj, h, bi = build(m, scenario, inputs=inputs, cal=cal, years=years, floor=floor, knobs=knobs, policy=policy,
+                           **build_kw)
         net, bkw, need, report, fl = bi["net"], bi["bkw"], bi["need"], bi["audit"], bi["floors"]
         for (n, y), v in fixed.items():
             if (n, y) in h["newc"]:
@@ -1314,4 +1442,10 @@ def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=
         if pl in ('hydromet', 'pyro'):
             d = out["recycled"] if pl == 'hydromet' else out["pyro"]
             d[n[-1], y] = d.get((n[-1], y), 0.0) + v.X * _pool_coef(net, n)
+    if build_kw or 'EUR' in B.REGIONS:            # 0.19.0: only with an option of build()'s own or the EUR set,
+        out["cell_price"] = {(g[1][4:], r, y): c.Pi / h["weight"](y)       # so a default run's output is as before
+                             for (g, r, y), c in h["bal_all"].items() if g[0] == 'cell'}
+        out["crma_short"] = {k_: v.X for k_, v in h.get("crma_short", {}).items() if v.X > 1e-6}
+        out["crma_dual"] = {k_: c.Pi for k_, c in bi.get("crma", {}).items()}
+        out["stock"] = {k_: v.X for k_, v in h.get("stock", {}).items() if v.X > 1e-6 and k_[0] not in ('eol', 'shred')}
     return out

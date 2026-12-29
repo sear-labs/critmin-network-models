@@ -52,6 +52,7 @@ are what the sourced costs leave unexplained. Off by default.
 import pandas as pd
 
 from . import network as N
+from . import regions as R
 
 REGIONS = N.LLNL_REGIONS + ['SPC']
 # what every export says in place of the PRELIMINARY flag (dropped 2026-12-12: the structure is final)
@@ -158,15 +159,26 @@ def costs():
     for y in YEARS:
         raw['fepo4_conv', 'CHN', y] = raw['fepo4_conversion_share', 'CHN', y] * raw['fepo4_price', 'CHN', y]
     out = {}
+    allies = R.allies()
+    order = ['CHN', 'US'] + [r for r in allies if r != 'US'] + ['ROW', 'SPC']
+    if 'EUR' in REGIONS:                           # EUR's and OTHER_ALLY's own (battery_eur/selected.csv)
+        from . import eu
+        for row in eu.values('cost'):
+            for y in (YEARS if row['year'] is None else [row['year']]):
+                raw[row['key'], row['region'], y] = row['value']
+    for (k, r, y) in list(raw):                    # a split region (EUR, OTHER_ALLY) without a row of its own:
+        for s in [x for x in order if R.PARENT.get(x) == r and (k, x, y) not in raw]:     # ALLY's (listed)
+            raw[k, s, y] = raw[k, r, y]
+            R.BORROWED.add((f"costs:{k}", s))
     for k in sorted({k for k, _, _ in raw if not k.startswith('ratio_')}):
         for y in YEARS:
             chn = raw[k, 'CHN', y]
-            for r in ('CHN', 'US', 'ALLY', 'ROW', 'SPC'):
+            for r in order:
                 if (k, r, y) in raw:
                     v = raw[k, r, y]
                 elif k in SAME_EVERYWHERE:
                     v = chn
-                elif r in ('US', 'ALLY'):
+                elif r in allies:
                     v = chn * raw[f"ratio_{RATIO[k]}", r, y]
                 elif r == 'ROW':
                     v = (chn + out[k, 'US', y]) / 2
@@ -414,6 +426,30 @@ def _read(name):
     return pd.read_csv(DATA / f"{name}.csv")
 
 
+def _move(d, region, value, take_from):
+    """In {region: share}, set region's to value, the difference taken from take_from's regions ('a b', or 'all'
+    for every other) in proportion to their shares."""
+    src = [r for r in d if r != region] if take_from in ('', 'all') else take_from.split()
+    delta = value - d.get(region, 0.0)
+    tot = sum(d.get(r, 0.0) for r in src)
+    if delta > tot + 1e-12:
+        raise ValueError(f"{region}: {value} needs more than {src} hold ({tot})")
+    for r in src:
+        if tot > 0:
+            d[r] = d.get(r, 0.0) - delta * d.get(r, 0.0) / tot
+    d[region] = value
+
+
+def _take(share, sk, region, y, value, take_from):
+    """_move() on share's {(stage, key, region, y)} entries for one stage, key and year."""
+    d = {k[2]: v for k, v in share.items() if k[:2] == sk and k[3] == y}
+    for r in REGIONS:
+        d.setdefault(r, 0.0)
+    _move(d, region, value, take_from)
+    for r, v in d.items():
+        share[sk + (r, y)] = v
+
+
 def load():
     """The inputs, from data/battery_2023_2024/ (every number there has its source in its row):
 
@@ -449,7 +485,8 @@ def load():
     Countries map to regions by regions.csv.
     """
     reg = _read("regions")
-    to_r = {(r.name, r.context if isinstance(r.context, str) else ""): r.region for r in reg.itertuples()}
+    to_r = {(r.name, r.context if isinstance(r.context, str) else ""): getattr(r, R.column())
+            for r in reg.itertuples()}
 
     def region(name, context=""):
         if (name, context) in to_r:
@@ -482,6 +519,12 @@ def load():
         for r in g.itertuples():
             acc[region(r.country_or_region)] = acc.get(region(r.country_or_region), 0.0) + r.value
         ev_share[int(y)] = norm(acc)
+    if 'EUR' in REGIONS:                           # the UK's and Norway's EVs, from IEA's other AEs to EUR
+        from . import eu
+        for row in eu.values('ev_share'):
+            for y in ([row['year']] if row['year'] else list(ev_share)):
+                if y in ev_share:
+                    _move(ev_share[y], row['region'], row['value'], row['take_from'])
     st = bu[bu.chemistry == "Stationary storage: regional share of world storage deployment"]
     st_share = {region(r.country_or_region): r.value / 100 for r in st.itertuples()}
     st_share['ROW'] = st_share.get('ROW', 0.0) + 1.0 - sum(st_share.values())
@@ -492,7 +535,9 @@ def load():
     lfp_st = {int(r.year): r.value / 100 for r in lfp.itertuples()}
 
     bd = _read("battery_demand")
-    mix_src = {'CHN': 'China', 'ALLY': 'European Union', 'US': 'United States', 'ROW': 'World', 'SPC': 'World'}
+    mix_src = {'CHN': 'China', 'ALLY': 'European Union', 'US': 'United States', 'ROW': 'World', 'SPC': 'World',
+               'EUR': 'European Union'}    # OTHER_ALLY: ALLY's, the EU's (no Japan/Korea mix published; listed)
+    mix_src = R.expand(mix_src, "ev chemistry mix")
     cs = bd[(bd.item == "chemistry_share") & bd.chemistry.str.contains(r"\(") & ~bd.chemistry.eq("LFP")]
 
     def ev_mix(r, y):                            # an EV region's chemistry mix (2023's before 2023)
@@ -569,6 +614,13 @@ def load():
         for r in g.itertuples():
             k = ('cell', 'cell', region(r.country_or_region, "cell"), y)
             share[k] = share.get(k, 0.0) + r.value / tot
+
+    if 'EUR' in REGIONS:                           # EUR's own shares (battery_eur/selected.csv), taken from others
+        from . import eu
+        for row in eu.values('share'):
+            stage, key = row['key'].split(':')
+            for y in ([row['year']] if row['year'] else YEARS):
+                _take(share, (stage, key), row['region'], y, row['value'], row['take_from'])
 
     # ---- the minerals' other uses
     md = _read("mineral_demand_by_use")

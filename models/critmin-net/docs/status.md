@@ -1,6 +1,6 @@
 # critmin-net: where it stands
 
-A running summary, updated as work lands. Last updated **2026-12-11**, after PRs #22-#25 merged into main.
+A running summary, updated as work lands. Last updated **2026-12-15**: the European split, on branch eu-split.
 The details live in each network's own doc and in `CHANGELOG.md`; this page says where things are and what is next.
 
 critmin-net is built on Erick C. Jones Jr.'s formulation, from an early six-stage lithium prototype by Sara Alavi.
@@ -24,6 +24,7 @@ DOI; main now holds the unreleased 0.19.0. It has:
 | Model | State | Main sources |
 |---|---|---|
 | **Batteries** (lithium, nickel, cobalt, manganese, graphite to cells) | Calibrated to 2023-2024; forward to 2040 under policy. What paper 2 runs on. | USGS Mineral Commodity Summaries; IEA EV and critical-minerals outlooks; BNEF, Argonne BatPaC and NREL costs; company filings and feasibility studies; HTSUS and the Federal Register |
+| **Batteries, European split** (`regions.use("EUR")`, opt-in) | EUR (EU-27, UK, Norway) and OTHER_ALLY in place of ALLY; CRMA benchmarks, a reserve, and an exchange with a European energy model. Data being collected; first runs on the cluster. | As batteries, plus the European sources in `data/battery_eur/` |
 | **Base materials** (copper, aluminium, steel, manganese, phosphate) | Simple supply at a price. | USGS Mineral Commodity Summaries |
 | **Rare earths and magnets** (`ree.py`, PRELIMINARY) | Backcast 2023-2024 with nothing fitted to a year; forward to 2040, six scenarios. | USGS; IEA; Iluka's consultant averages; Lynas, MP Materials and other company reports; China's quotas |
 | **Texas retirement forecast** (tool #6, `retire.py`) | Materials leaving Texas's generators, storage, EVs and solar, 2026-2050, with estimated transformers. | EIA-860, AEO 2026, EV stock data, material intensities |
@@ -32,7 +33,7 @@ DOI; main now holds the unreleased 0.19.0. It has:
 Each model's inputs are frozen, one row per number with its source (`src/critmin_net/data/SOURCES.md`), and
 checked by a second reader (`verification_*.csv`). Observed 2023-2024 outcomes are checks, never inputs.
 
-Docs: `battery-horizon.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
+Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
 
 ## What is left in the existing models
 
@@ -47,6 +48,10 @@ Docs: `battery-horizon.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
 - **Batteries:** the structure is final (no longer PRELIMINARY, 2026-12-12); several costs are price spreads or single projects (`costs()` says which), the thinnest
   inputs, and the next to improve.
 - **Engine:** recipes that change by year; a unit for every good; lead times by stage are partly done.
+- **Calibration is not unique** (2026-12-22): the horizon's calibrate() meets its targets only to the curves' 1%
+  price step, so several calibrations fit equally well, and the solve path chose one (up to 0.3% in the cost case).
+  Pinned to one thread for now (0.19.0), which makes it repeatable on one machine. The lasting fix makes it unique,
+  for example a tie-break in the held solves or finer steps in the observed years.
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 
 ## New models, in the agreed order
@@ -71,6 +76,8 @@ Docs: `battery-horizon.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
 
 ## Next
 
+1. **The European split**: fill what EUR still borrows from ALLY, run it on the cluster, then couple it with a
+   European energy model (docs/eu-split.md).
 1. **Transformer forward run to 2040** (local build first): builds with lead times, Texas and US demand, scenarios
    on tariffs, qualification, a domestic GOES expansion and amorphous cores.
 2. **Release 0.19.0** with its DOI.

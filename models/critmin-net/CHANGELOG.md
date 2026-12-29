@@ -5,8 +5,42 @@ version and says why here.
 
 ## Unreleased (0.19.0)
 
-The two battery leftovers named after 0.18.0. The battery baseline does not move: the horizon sets its
-yards' holding share itself, and the cobalt option is off.
+The two battery leftovers named after 0.18.0, Europe as an opt-in region, and one deliberate baseline move.
+
+- **The horizon's calibration runs on one Gurobi thread** (`horizon.CAL_THREADS = 1`), and the horizon baseline
+  moves, on purpose: `horizon_cost_steps_objective` goes from -5,358,617.70 to -5,341,755.16 (0.31%;
+  `tests/baseline/battery_0.16.0.json`, which now records its machine and versions).
+  - **Why:** calibrate() can meet its targets only to the curves' 1% price step. Within that step there are several
+    equally valid calibrations, and the solve path picked one: on the desktop, 1, 4 and 20 threads gave answers up
+    to 0.3% apart, and the cluster (44 CPUs) another, 0.09% from the old baseline. That is what failed cluster job
+    328480's baseline check.
+  - Pinned, the desktop gives one answer at every thread count and LP method tried. The cluster also repeats its
+    own at 1, 8 and its default threads, but a different one: -5,363,355.08, 0.40% from the desktop's (job 329204,
+    2026-12-26). Library versions don't explain it. So the stored baseline holds on the desktop, and the 1e-6 check
+    fails on the cluster until it has its own or the calibration is made unique.
+  - The battery one-period baseline does not move. The horizon's own solves (run(), build()) are not pinned: their
+    objective is the LP's optimum whatever the path.
+  - docs/battery-horizon.md's figures and numbers are from before the pin, and are within that 0.3%.
+
+- **Europe as a region of its own, opt-in** (`regions.use("EUR")`; docs/eu-split.md). EUR is EU-27 plus the UK and
+  Norway, and OTHER_ALLY is the rest of ALLY. Off by default, and the default model is unchanged: load(), network() and
+  tariffs() hash the same as 0.18.0's, and the solver baseline is rerun on the cluster.
+  - **Where EUR's values come from:** each is split from ALLY, owned by one side, or Europe's own
+    (`data/battery_eur/selected.csv`). What is still borrowed from ALLY is listed by `regions.borrowed()`.
+    Europe's own so far: cell output and EV demand shares, cell nameplate, Stanford's German operating costs, recycling
+    and refining costs, Kevitsa's nickel mining cost, cell capex (median of 14 European plants) and lead time; and
+    OTHER_ALLY's own tariffs on China (near zero under RCEP, the Korea-China FTA and ChAFTA). Three collections back
+    them (`data/battery_eur/`: capacity, demand and trade, costs and policy), each with an independent check.
+  - **The Critical Raw Materials Act's 2030 benchmarks** (`eu.crma_constraints`): extraction, processing, recycling, and
+    single country measured against apparent consumption.
+  - **A strategic reserve** (`eu.reserve`). network.build()'s stockpile now takes a list of specs on separate
+    (stage, region) pairs.
+  - **horizon.run()** passes build() options through and, when any is used, reports the cell price by region and the
+    benchmarks' shortfalls and duals.
+  - **The exchange with a European energy model**: `scripts/eu_link.py`, with demand in and EUR's cell price out, a
+    damped loop and a stand-in energy model. It converges when the returned price matches the planned one, and
+    stops a cycle rather than running to the cap.
+  - **The cluster job** `scripts/hpc/eu_horizon.slurm` runs the solver tests, then `scripts/eu_horizon.py`.
 
 - **The battery model is no longer PRELIMINARY** (Jones, 2026-12-12): its structure is final, and three papers use
   it. Exports' `run.json` now carry `preliminary: false` and a `cost_note` (`battery.COST_NOTE`) saying several costs
