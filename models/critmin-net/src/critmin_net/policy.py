@@ -43,6 +43,7 @@ from datetime import date
 import pandas as pd
 
 from . import network as N
+from . import regions as R
 
 DATA = N.RAW / "battery_horizon" / "policy"
 ASOF = date(2026, 11, 24)
@@ -74,7 +75,8 @@ _IEEPA_ALLY = [(date(2025, 4, 5), date(2025, 8, 6), 10.0), (date(2025, 8, 7), da
 _IEEPA_ROW = [(date(2025, 4, 5), date(2025, 8, 6), 10.0), (date(2025, 8, 7), date(2026, 2, 23), 19.0)]   # R71, R81
 _IEEPA_SPC = [(date(2025, 4, 5), date(2025, 8, 6), 10.0), (date(2025, 8, 7), date(2026, 2, 23), 15.0)]   # R72, R82
 _S122 = [(date(2026, 2, 24), date(2026, 7, 23), 10.0)]                                                   # R53
-_FL = {'CHN': 12.5, 'ALLY': 10.0, 'ROW': 10.0, 'SPC': 0.0}     # R54, R87-R97 (ALLY: Japan/Korea at 12.5% with MFN,
+_FL = {'CHN': 12.5, 'ALLY': 10.0, 'ROW': 10.0, 'SPC': 0.0,     # R54, R87-R97 (ALLY: Japan/Korea at 12.5% with MFN,
+       'EUR': 10.0, 'OTHER_ALLY': 12.5}                        # (EUR: the EU's and the UK's 10%; OTHER_ALLY: Japan, Korea)
 FL_FROM = date(2026, 7, 24)                                    # the EU 10%, Canada and the UK 10%; ROW: 10%, Chile
 #                                                                12.5%; a round figure for each, ours)
 FL_ALLY_CELL = 12.5     # cells from the allies come mostly from Korea and Japan; KORUS puts Li-ion batteries at 0% MFN,
@@ -108,7 +110,7 @@ def tariffs(years, stages=('mine', 'refine', 'pcam', 'cath', 'anode', 'cell', 's
         gl = [g for (st, g) in _S301_CHN if st == s and g is not None] or [None]
         for g in gl:
             s301 = _S301_CHN.get((s, g), _S301_CHN.get((s, None), []))
-            for exp in ('CHN', 'ALLY', 'ROW', 'SPC'):
+            for exp in [x for x in R.names() if x != 'US']:
                 r = {}
                 for y in years:
                     v = 0.0
@@ -117,17 +119,27 @@ def tariffs(years, stages=('mine', 'refine', 'pcam', 'cath', 'anode', 'cell', 's
                     if exp == 'CHN':
                         v += at(s301, y) + at(_IEEPA_CHN_FENT, y) + (0.0 if s in EXEMPT else at(_IEEPA_CHN_RECIP, y))
                     else:
-                        v += 0.0 if s in EXEMPT else at({'ALLY': _IEEPA_ALLY, 'ROW': _IEEPA_ROW,
-                                                         'SPC': _IEEPA_SPC}[exp], y)
+                        v += 0.0 if s in EXEMPT else at({'ALLY': _IEEPA_ALLY, 'ROW': _IEEPA_ROW, 'SPC': _IEEPA_SPC,
+                                                         'EUR': _IEEPA_ALLY, 'OTHER_ALLY': _IEEPA_ALLY}[exp], y)
                     if s not in EXEMPT:
-                        fl = FL_ALLY_CELL if (exp == 'ALLY' and s == 'cell') else _FL[exp]
+                        fl = FL_ALLY_CELL if (exp in ('ALLY', 'OTHER_ALLY') and s == 'cell') else _FL[exp]
                         v += at(_S122, y) + at([(FL_FROM, None, fl)], y)
                         if s232 and s == 'cell':
                             v += at(_S232_CELL, y)
                     r[y] = v / 100.0
                 key = (s, exp, 'US') if g is None else (s, g, exp, 'US')
                 out[key] = r
-        out[s, 'CHN', 'ALLY'] = {y: _EU_CHN[s] / 100.0 for y in years}
+        own = {}                                   # an importer's own rates (battery_eur/selected.csv, kind tariff)
+        if 'EUR' in R.names():
+            from . import eu
+            own = {(row['region'], row['take_from']): row['value'] for row in eu.values('tariff') if row['key'] == s}
+        for imp in [x for x in R.names() if R.PARENT.get(x, x) == 'ALLY']:   # ALLY, or EUR and OTHER_ALLY
+            if (imp, 'CHN') in own:                # OTHER_ALLY: Japan, Korea, Canada and Australia's, with their
+                out[s, 'CHN', imp] = {y: own[imp, 'CHN'] for y in years}              # preferences for China
+                continue
+            out[s, 'CHN', imp] = {y: _EU_CHN[s] / 100.0 for y in years}
+            if imp == 'OTHER_ALLY':                # no rate of its own for this stage: the EU's (listed)
+                R.BORROWED.add((f'tariffs on China, {s} (the EU schedule)', imp))
     return out
 
 

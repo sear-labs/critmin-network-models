@@ -275,7 +275,9 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
     """Add the network to model m; returns (objective expression, handles).
 
     fix_int: integer solution from a previous solve; fixes the integers so the LP gives duals.
-    stockpile: None (off), or a dict overriding STOCKPILE's defaults ({} for the defaults as they are).
+    stockpile: None (off), or a dict overriding STOCKPILE's defaults ({} for the defaults as they are), or (0.19.0) a
+      list of such dicts whose (stage, region) pairs do not overlap, each with its own costs and rules (a strategic
+      reserve beside the battery horizon's yards).
     params, net: required; the network's sets and data, and its regions and settings (see the notes above).
     losses: {stage | process | node: share lost, or {year: share}}, over the network's own (net["losses"]); the
       most specific key wins. Applies to processes with inputs.
@@ -473,27 +475,35 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
         for key, v in act.items(): v.lb = v.ub = fix_int["act"][key]
     cons = {(n, g, y): m.addVar() for n in ALL for g in RCP[n[:-1]] for y in Y}   # input g taken by node n
     buy = {(g, r, y): m.addVar() for g in BASE for r in R for y in Y}             # base goods bought
-    sp = None if stockpile is None else {**STOCKPILE, **stockpile}
+    sps = [] if stockpile is None else [stockpile] if isinstance(stockpile, dict) else list(stockpile)
+    sps = [{**STOCKPILE, **one} for one in sps]
     stock = {}                                     # (stage, good, region, year): stock held at the year's end
-    if sp is not None:
-        if set(sp) != set(STOCKPILE):
-            raise ValueError(f"stockpile: unknown options {sorted(set(sp) - set(STOCKPILE))}")
-        sp["stages"] = list(STG) if sp["stages"] is None else list(sp["stages"])
-        if not set(sp["stages"]) <= set(STG):
+    spec_of = {}                                   # (stage, region): the spec that holds it
+    for one in sps:
+        if set(one) != set(STOCKPILE):
+            raise ValueError(f"stockpile: unknown options {sorted(set(one) - set(STOCKPILE))}")
+        one["stages"] = list(STG) if one["stages"] is None else list(one["stages"])
+        if not set(one["stages"]) <= set(STG):
             raise ValueError(f"stockpile: stages must be among the network's ({STG})")
-        sp_r = R if sp["regions"] == 'all' else list(sp["regions"])
+        sp_r = R if one["regions"] == 'all' else list(one["regions"])
         if not set(sp_r) <= set(R):
             raise ValueError(f"stockpile: regions {sorted(set(sp_r) - set(R))} are not in the model ({R})")
-        if sp["hold_share"] is None:               # the capital cost, unless discounting already charges it
-            sp["hold_share"] = 0.0 if disc else STOCK_CAPITAL_RATE
-        stock = {(st, g, r, y): (m.addVar(ub=0.0) if sp["from_year"] is not None and y < sp["from_year"] else m.addVar())
-                 for st in sp["stages"] for g in OUTT[st] for r in sp_r for y in Y}
+        if one["hold_share"] is None:              # the capital cost, unless discounting already charges it
+            one["hold_share"] = 0.0 if disc else STOCK_CAPITAL_RATE
+        for st in one["stages"]:
+            for r in sp_r:
+                if (st, r) in spec_of:
+                    raise ValueError(f"stockpile: ({st}, {r}) is held by two specs")
+                spec_of[st, r] = one
+        stock.update({(st, g, r, y): (m.addVar(ub=0.0) if one["from_year"] is not None and y < one["from_year"]
+                                      else m.addVar())
+                      for st in one["stages"] for g in OUTT[st] for r in sp_r for y in Y})
     m.update()
 
     def draw(st, g, r, y):                         # stock drawn down in year y (negative when built up)
         if (st, g, r, y) not in stock:
             return 0.0
-        prev = stock[st, g, r, y - 1] if y > min(Y) else sp["initial"].get((st, g, r), 0.0)
+        prev = stock[st, g, r, y - 1] if y > min(Y) else spec_of[st, r]["initial"].get((st, g, r), 0.0)
         return prev - stock[st, g, r, y]
 
     bal_all, short_cap_all = {}, {}                # every good's balance and shortage cap, for price()
@@ -691,13 +701,13 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
             q0 = quicksum(prod[n, y - 1] for n in nodes if (n, y - 1) in prod)
             if q.size():
                 m.addConstr(q - q0 <= float(rise))
-    if sp is not None:                             # the stockpile: no free drawdown at the end; optional ceilings
-        if sp["end_at_least_start"]:
-            for (st, g, r, y), v in stock.items():
-                if y == max(Y):
-                    m.addConstr(v >= sp["initial"].get((st, g, r), 0.0))
-                    if y > min(Y): m.addConstr(v >= stock[st, g, r, y - 1])
-        for (st, r), cap_s in sp["max"].items():
+    for (st, g, r, y), v in stock.items():         # the stockpile: no free drawdown at the end; optional ceilings
+        one = spec_of[st, r]
+        if one["end_at_least_start"] and y == max(Y):
+            m.addConstr(v >= one["initial"].get((st, g, r), 0.0))
+            if y > min(Y): m.addConstr(v >= stock[st, g, r, y - 1])
+    for one in sps:
+        for (st, r), cap_s in one["max"].items():
             for y in Y:
                 m.addConstr(quicksum(stock[st, g, r, y] for g in OUTT[st] if (st, g, r, y) in stock) <= cap_s)
 
@@ -793,12 +803,15 @@ def build(m, params=None, fix_int=None, limits=None, stockpile=None, net=None, l
 
     short_cost = quicksum((short_mult * embedded(short_stage[to], to, y) * w(y)) * v
                           for (to, r, y), v in short.items())
-    hold_cost = (quicksum((sp["hold_share"] * embedded(st, g, y) * w(y)) * v for (st, g, r, y), v in stock.items())
+    hold_cost = (quicksum((spec_of[st, r]["hold_share"] * embedded(st, g, y) * w(y)) * v
+                          for (st, g, r, y), v in stock.items() if spec_of[st, r]["hold_share"])
                  if stock else 0)
-    if stock and sp["hold_unit"]:                  # a cost per unit held, whatever the good's value
-        hu = sp["hold_unit"]
-        hold_cost = hold_cost + quicksum(hu.get((st, g), hu.get(st, 0.0)) * w(y) * v for (st, g, r, y), v in stock.items()
-                                         if hu.get((st, g), hu.get(st)))
+    if stock and any(one["hold_unit"] for one in sps):   # a cost per unit held, whatever the good's value
+        def _hu(st, g, r):
+            hu = spec_of[st, r]["hold_unit"]
+            return hu.get((st, g), hu.get(st, 0.0))
+        hold_cost = hold_cost + quicksum(_hu(st, g, r) * w(y) * v for (st, g, r, y), v in stock.items()
+                                         if _hu(st, g, r))
     obj = quicksum(region_cost.values()) + short_cost + hold_cost
     for nodes, y, gamma in quad_cost or ():
         q = quicksum(prod[n, y] for n in nodes if (n, y) in prod)
@@ -1262,6 +1275,8 @@ def combine(parts, demand="sum"):
         opt["extra_demand"] = xd
     if any(o.get("stockpile") is not None for o in opts):
         sps = [o.get("stockpile") for o in opts]
+        if any(isinstance(sp, (list, tuple)) for sp in sps):
+            raise ValueError("combine: one stockpile spec per chain (a list of specs is build()'s alone)")
         rest = [{k: v for k, v in sp.items() if k != "stages"} for sp in sps if sp is not None]
         _whole("stockpile (its options other than stages)", rest)
         held = [set(n["stages"] if sp.get("stages") is None else sp["stages"]) if sp is not None else set()

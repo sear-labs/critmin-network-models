@@ -1,62 +1,62 @@
-name,context,region,basis
-United States,,US,
-China,,CHN,
-Congo (Kinshasa),,SPC,"LLNL's ""Special"" region (DRC)"
-Australia,,ALLY,US defence treaty (ANZUS); as in calibration/
-Canada,,ALLY,NATO; as in calibration/
-Portugal,,ALLY,NATO; as in calibration/
-Germany,,ALLY,NATO; as in calibration/
-Japan,,ALLY,US defence treaty; as in calibration/
-Korea,,ALLY,US defence treaty; as in calibration/
-"Korea, Republic of",,ALLY,US defence treaty
-Philippines,,ALLY,US defence treaty
-Turkey,,ALLY,NATO
-Norway,,ALLY,NATO
-Finland,,ALLY,NATO (from April 2023)
-Sweden,,ALLY,NATO (from March 2024)
-New Caledonia,,ALLY,French territory (NATO)
-Belgium and Japan combined,,ALLY,"NATO, US defence treaty"
-Europe,,ALLY,as in calibration/
-European Union,,ALLY,as in calibration/
-Other AEs,,ALLY,"advanced economies; as in calibration/"
-Argentina,,ROW,as in calibration/ (Latin America in ROW)
-Brazil,,ROW,as in calibration/ (Latin America in ROW)
-Chile,,ROW,as in calibration/ (Latin America in ROW)
-Mexico,,ROW,Latin America in ROW
-Cuba,,ROW,no Trade Embargoed region (Jones 2026-11-21)
-Namibia,,ROW,as in calibration/
-Zimbabwe,,ROW,as in calibration/
-Indonesia,,ROW,
-Madagascar,,ROW,
-Papua New Guinea,,ROW,
-Russia,,ROW,no Trade Embargoed region (Jones 2026-11-21)
-"Korea, North",,ROW,no Trade Embargoed region (Jones 2026-11-21)
-Austria,,ROW,not NATO
-India,,ROW,
-Mozambique,,ROW,
-Sri Lanka,,ROW,
-Tanzania,,ROW,
-Ukraine,,ROW,
-Vietnam,,ROW,
-Cote d'Ivoire,,ROW,
-Gabon,,ROW,
-Ghana,,ROW,
-Malaysia,,ROW,
-South Africa,,ROW,
-Other countries,,ROW,
-Rest of world,,ROW,
-Rest of World,,ROW,
-Others,,ROW,
-Other EMDEs,,ROW,"emerging and developing economies; as in calibration/"
-Rest of World,cell,ALLY,"cell capacity outside China, EU and US is mostly Japan and Korea; as in calibration/"
-Spain,,ALLY,NATO
-Czechia,,ALLY,NATO
-Australia and New Zealand,,ALLY,US defence treaties (ANZUS)
-Bolivia,,ROW,Latin America in ROW
-Peru,,ROW,Latin America in ROW
-Kazakhstan,,ROW,
-Mali,,ROW,
-Serbia,,ROW,not NATO
-Middle East,,ROW,
-EMDEs excluding China,,ROW,emerging and developing economies
-North America,,US,mostly the US (with Canada and Mexico)
+name,context,region,region_eur,basis,note_eur
+United States,,US,US,,
+China,,CHN,CHN,,
+Congo (Kinshasa),,SPC,SPC,"LLNL's ""Special"" region (DRC)",
+Australia,,ALLY,OTHER_ALLY,US defence treaty (ANZUS); as in calibration/,
+Canada,,ALLY,OTHER_ALLY,NATO; as in calibration/,
+Portugal,,ALLY,EUR,NATO; as in calibration/,
+Germany,,ALLY,EUR,NATO; as in calibration/,
+Japan,,ALLY,OTHER_ALLY,US defence treaty; as in calibration/,
+Korea,,ALLY,OTHER_ALLY,US defence treaty; as in calibration/,
+"Korea, Republic of",,ALLY,OTHER_ALLY,US defence treaty,
+Philippines,,ALLY,OTHER_ALLY,US defence treaty,
+Turkey,,ALLY,OTHER_ALLY,NATO,
+Norway,,ALLY,EUR,NATO,
+Finland,,ALLY,EUR,NATO (from April 2023),
+Sweden,,ALLY,EUR,NATO (from March 2024),
+New Caledonia,,ALLY,OTHER_ALLY,French territory (NATO),a French overseas collectivity outside the EU customs territory: OTHER_ALLY
+Belgium and Japan combined,,ALLY,EUR,"NATO, US defence treaty","EUR: Belgium 3.4 of the 5.4 points (pipeline_capex P151, P152); ours"
+Europe,,ALLY,EUR,as in calibration/,IEA's Europe includes the UK and Norway (EUR)
+European Union,,ALLY,EUR,as in calibration/,
+Other AEs,,ALLY,OTHER_ALLY,advanced economies; as in calibration/,"IEA's other advanced economies: Japan, Korea, Canada, Australia, the UK, Norway and others; OTHER_ALLY (the UK and Norway in it, a small error)"
+Argentina,,ROW,ROW,as in calibration/ (Latin America in ROW),
+Brazil,,ROW,ROW,as in calibration/ (Latin America in ROW),
+Chile,,ROW,ROW,as in calibration/ (Latin America in ROW),
+Mexico,,ROW,ROW,Latin America in ROW,
+Cuba,,ROW,ROW,no Trade Embargoed region (Jones 2026-11-21),
+Namibia,,ROW,ROW,as in calibration/,
+Zimbabwe,,ROW,ROW,as in calibration/,
+Indonesia,,ROW,ROW,,
+Madagascar,,ROW,ROW,,
+Papua New Guinea,,ROW,ROW,,
+Russia,,ROW,ROW,no Trade Embargoed region (Jones 2026-11-21),
+"Korea, North",,ROW,ROW,no Trade Embargoed region (Jones 2026-11-21),
+Austria,,ROW,EUR,not NATO,"EU member (EUR); ROW in the LLNL set, not NATO"
+India,,ROW,ROW,,
+Mozambique,,ROW,ROW,,
+Sri Lanka,,ROW,ROW,,
+Tanzania,,ROW,ROW,,
+Ukraine,,ROW,ROW,,
+Vietnam,,ROW,ROW,,
+Cote d'Ivoire,,ROW,ROW,,
+Gabon,,ROW,ROW,,
+Ghana,,ROW,ROW,,
+Malaysia,,ROW,ROW,,
+South Africa,,ROW,ROW,,
+Other countries,,ROW,ROW,,
+Rest of world,,ROW,ROW,,
+Rest of World,,ROW,ROW,,
+Others,,ROW,ROW,,
+Other EMDEs,,ROW,ROW,emerging and developing economies; as in calibration/,
+Rest of World,cell,ALLY,OTHER_ALLY,"cell capacity outside China, EU and US is mostly Japan and Korea; as in calibration/",
+Spain,,ALLY,EUR,NATO,
+Czechia,,ALLY,EUR,NATO,
+Australia and New Zealand,,ALLY,OTHER_ALLY,US defence treaties (ANZUS),
+Bolivia,,ROW,ROW,Latin America in ROW,
+Peru,,ROW,ROW,Latin America in ROW,
+Kazakhstan,,ROW,ROW,,
+Mali,,ROW,ROW,,
+Serbia,,ROW,ROW,not NATO,
+Middle East,,ROW,ROW,,
+EMDEs excluding China,,ROW,ROW,emerging and developing economies,
+North America,,US,US,mostly the US (with Canada and Mexico),
