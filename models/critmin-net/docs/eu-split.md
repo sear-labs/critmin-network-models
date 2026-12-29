@@ -114,38 +114,47 @@ trace that. The CRMA recycling benchmark is the nearest thing in the model.
 
 ## First results (2026-12-29, PRELIMINARY)
 
-Cluster job 329951, from main at d946787; its solver tests passed first. Each benchmark runs alone from 2030, then all
+Cluster job 329958, from main at c5fc2bc; its solver tests passed first. Each benchmark runs alone from 2030, then all
 four together. Added cost is against the base case: the worldwide total to 2040, discounted at 8%, in 2024 USD.
 Price change is EUR's LFP cell price against the base case.
 
-**This run is from before EUR's cathode plants were added** (the first caution below), so its recycling, processing and
-all-four costs will change with the next cluster run.
+It replaces job 329951, which started EUR with no cathode plants. With them, recycling, processing and all four each cost
+0.8 to 0.9 billion USD less; the rest barely changed.
 
 | Benchmark | Added cost, billion USD | Price change 2030 / 2035 / 2040, USD/kWh |
 |---|---|---|
 | Extraction 10% | 0.9 (a) | 0.0 / 0.0 / 0.0 |
 | Single country at most 65% | 3.0 | 0.0 / +1.7 / +1.4 |
-| Recycling 25% | 6.3 | 0.0 / 0.0 / 0.0 |
-| Processing 40% | 25.8 | -0.1 / -0.2 / 0.0 |
-| All four | 29.3 (a) | -0.1 / +1.3 / +1.4 |
+| Recycling 25% | 5.5 | 0.0 / 0.0 / 0.0 |
+| Processing 40% | 25.0 | 0.0 / -0.2 / 0.0 |
+| All four | 28.4 (a) | -0.1 / +1.3 / +1.4 |
 
 (a) Leaves out 4.3 billion USD of penalty (`eu.CRMA_PENALTY`). The extraction benchmark is missed for manganese
 every year from 2030 to 2040, by 4 kt in 2030 rising to 16 kt in 2040; the other minerals meet it.
 
-- **Base price:** EUR's cells cost 36.3 / 29.4 / 25.2 USD/kWh in 2030 / 2035 / 2040 for LFP, and 51.7 / 46.6 / 40.3 for
+- **Base price:** EUR's cells cost 36.3 / 29.4 / 25.2 USD/kWh in 2030 / 2035 / 2040 for LFP, and 51.8 / 46.6 / 40.3 for
   high-nickel NMC.
-- **The reserve** with no closure saves under 0.05 billion USD, as expected of an option with nothing to insure against.
-- **The stand-in link** converged in all six settings (8 rounds at a fixed share, 15 under successive averages).
+- **Cathode:** EUR's output in GWh of cells a year. With all four it makes more cathode by 2040 than its own cells use
+  (176 GWh).
+
+  | Case | 2030 | 2035 | 2040 |
+  |---|---|---|---|
+  | Base, all nickel-based | 23 | 33 | 11 |
+  | Recycling 25% | 95 | 186 | 249 |
+  | Processing 40% | 72 | 192 | 271 |
+  | All four | 103 | 210 | 299 |
+
+- **The reserve** with no closure saves under 0.06 billion USD, alone or with all four, as expected of an option with
+  nothing to insure against.
+- **The stand-in link** converged in all six settings (8 rounds at a fixed share, 15 or 16 under successive averages).
 
 **Read these with care:**
 
-- **EUR's cathode output started at zero in this run, which was wrong; fixed since (2026-12-29).** A short check on the
-  desktop, before and after the fix, base case and all four benchmarks only:
-  - EUR makes 13 GWh of nickel-based cathode in 2024 and 23 GWh in 2030 in the base case, instead of none.
-  - All four benchmarks together cost 28.4 billion USD instead of 29.3, leaving out the penalty.
-  - EUR's cell prices from 2030 barely move in the base case (under 0.1 USD/kWh), and by under 0.5 with all four in 2030,
-    2035 and 2040. Before 2030 its high-nickel cells cost more: 2.3 USD/kWh in 2023, shrinking to 0.5 in 2029.
-  - Each benchmark alone waits for the cluster run.
+- **Don't quote EUR's nickel-based cell price for 2023.** The cluster gives 130 USD/kWh in every case, where the desktop
+  gives 73 with the same inputs. The cause has not been found: on the desktop, changing 2023 demand by up to 1% or
+  using three other calibrations doesn't reproduce it. In the two cases compared (the base case and all four), the two
+  machines' prices agree to 0.02 USD/kWh from 2024 on, and the added cost of all four is the same.
+- **EUR's 2023-2024 cathode share is an upper bound**, from one month of data (above).
 - **EUR builds no new cell plants.** Its output steps up to its 2024 nameplate, 176 GWh a year, in 2030 and stays
   there to 2040. Why it steps up in that year has not been traced.
 - **The calibration is not unique** (docs/status.md). Against an earlier provisional run, whose calibration was not
