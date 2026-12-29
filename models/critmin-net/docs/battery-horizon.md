@@ -61,7 +61,7 @@ How a supply curve is built:
 
 The calibration sets each curve's **offset** in 2023-2024 so the network makes the observed shares. An offset is
 a cost the sourced data leave unexplained: policy, contracts, logistics, or plants run at a loss in a price
-slump. Australian lithium's 2024 offset is +20 USD per kg: at its operations' costs it would have mined far more
+slump. Australian lithium's 2024 offset is +21 USD per kg: at its operations' costs it would have mined far more
 than it did. After 2024 the offsets fade to nothing by 2030 (`wedge_carry`), so from then where things get made
 is the model's decision. The fade fits observed 2025 better than dropping the offsets at once (see the backcast
 below).
@@ -69,8 +69,8 @@ below).
 Demand is fixed in the observed years, so mostly the differences between regions' offsets decide who produces; an
 amount added to every region alike moves only prices. Until 2026-12-29 nothing chose that amount, and the solver could
 return any (51 USD/kWh for 2023 NMC precursor on the UTA cluster). Now each region is held 0.01% above its share when
-the offsets are read (`HOLD_SLACK`), which leaves the smallest offsets that reproduce the shares. The figures and
-numbers in this document are from 0.18.0 or earlier; the cost case's objective has moved 0.47% since.
+the offsets are read (`HOLD_SLACK`), which leaves the smallest offsets that reproduce the shares. The cases and
+figures below were rerun after that change (2026-12-29, commit 196da04). The scenario set was not: it is 0.15.0's.
 
 ### Building and lead times
 
@@ -186,7 +186,7 @@ Nothing is unmet in any case.
   sales to the US. The foreign-entity rule adds little beyond the tariffs: it cuts China's anode to the US by up to a quarter in
   2030-2032, while the credit is paid.
 - **Onshoring floors bind.** The US and allies make 24% of cells, cathode, anode and refined lithium in 2040.
-- **China keeps refining.** Refined lithium is 87% Chinese in 2040 without floors and 71% with them.
+- **China keeps refining.** Refined lithium is 86% Chinese in 2040 without floors and 71% with them.
 - **Recycling** reaches about 1,380 GWh-equivalent of hydromet+ feed in 2040, and 250 in 2025. The yards buffer
   rather than hoard: holding costs Argonne's 150 USD per tonne a year (`yard_cost`), so about 170 GWh of retired packs
   sit in them in 2040. Free, 3,200 GWh piled up and 2040 recycling fell to 1,035.
@@ -195,7 +195,7 @@ Nothing is unmet in any case.
 
 ![Resource cost by case](figures/cost_by_case.png)
 
-- **Onshoring** adds about 44 B USD (2.8%) to the discounted 2023-2040 cost, or 67 B USD with current policy as
+- **Onshoring** adds about 44 B USD (2.9%) to the discounted 2023-2040 cost, or 68 B USD with current policy as
   well.
 - **Current policy alone** adds 14 B USD and pays 40 B USD of credits. China's export controls add under 1 B USD
   more.
@@ -210,7 +210,7 @@ Nothing is unmet in any case.
 | no policy | 3% | 1% | 69% | 28% |
 | no policy, new mines at own cost | 3% | 1% | 11% | 84% |
 | no policy, myopic | 3% | 0% | 16% | 81% |
-| no policy, 2024's offsets kept | 64% | 5% | 12% | 19% |
+| no policy, 2024's offsets kept | 63% | 5% | 12% | 20% |
 
 - **With the mining data, the allies (Australia) take the growth.** New mines there cost little to run (14.5 USD
   per kg), little to build (IEA's 28 per kg a year) and pay a low royalty (2.41). New rest-of-world supply costs
@@ -223,8 +223,20 @@ Nothing is unmet in any case.
   - keeping 2024's unexplained costs, which favours China.
 - Rest-of-world expansions fill their room (61 kt) by 2028. Australian expansions are not built, since a new
   Australian mine is cheaper per unit.
-- Refining, cathode, cells and the cost of onshoring barely move between these cases. The offsets-kept case counts
-  the offsets as costs, so its total is not comparable with the others.
+- With the offsets fading, China's shares of refining, cathode and cells in 2040 are within a point in all three
+  cases. Keeping the offsets lowers its share of refined lithium to 80% and of nickel-based cathode to 79% (from 86% and
+  88%). That case also counts the offsets as costs, so its total is not comparable with the others.
+
+### What not to quote
+
+The calibration fix of 2026-12-29 moved some details far more than the totals, which shows how weakly they are held:
+- **Which chemistry a region makes in one year.** Regions swap chemistries while their total cells differ by 0.4% or
+  less overall, in every case but the offsets-kept one (0.6%). With no policy, the US's high-nickel cells in 2037 went
+  from 200 to 74 GWh and its LFP cells from 0 to 126.
+- **Where precursor is made when 2024's offsets are kept.** China's share of nickel-based precursor in 2040 went from
+  85% to 24%, most of it to the rest of the world (3% to 55%). The fix gives China's high-nickel precursor an offset of
+  1.1 USD/kWh where it had none, and the rest of the world none.
+- **Where nickel-based precursor and cathode are made in 2025-2029,** in any case (see `status.md`).
 
 ### Does it reproduce 2025?
 
@@ -242,6 +254,9 @@ cathode and anode). 2025 demand is an input, so the test is where things were ma
   US's cells (12% against 6%: 45X).
 
 ### The scenario set
+
+These runs are 0.15.0's (2026-11-24), from before the calibration fix. Half of them keep the offsets, the setting that
+fix changes most.
 
 `scripts/battery_scenarios.py` runs every combination of the axes the sensitivity sweep and the backcast showed
 matter:

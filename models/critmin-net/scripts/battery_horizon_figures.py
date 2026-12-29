@@ -121,7 +121,7 @@ def fig_curves():
     ax.set_xlabel("kt lithium a year", fontsize=8.5, color=MUTED)
     ax.annotate("2035: operations at their own costs, then new" + chr(10) + "capacity at the region's cost, then rising",
                 xy=(130, 24), fontsize=7.5, color=INK)
-    ax.annotate("2024: with the calibration's offset (+20)", xy=(130, 40), fontsize=7.5, color=INK)
+    ax.annotate("2024: with the calibration's offset (+21)", xy=(130, 40), fontsize=7.5, color=INK)
     ax = axes[1]
     for (g, r, y), blocks in bkw["demand_curve"].items():
         if g == ('use', 'ev') and r == 'US' and y in (2030, 2040):
