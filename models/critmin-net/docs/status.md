@@ -50,7 +50,8 @@ Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-
 - **Engine:** recipes that change by year; a unit for every good; lead times by stage are partly done.
 - **Calibration is not unique** (2026-12-22): the horizon's calibrate() meets its targets only to the curves' 1%
   price step, so several calibrations fit equally well, and the solve path chose one (up to 0.3% in the cost case).
-  Pinned to one thread for now (0.19.0), which makes it repeatable on one machine. The lasting fix makes it unique,
+  Pinned to one thread for now (0.19.0), which makes it repeatable on one machine. The desktop and the
+  cluster still differ by 0.40%, so each operating system has its own stored baseline (2026-12-29). The lasting fix makes it unique,
   for example a tie-break in the held solves or finer steps in the observed years.
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 

@@ -13,6 +13,10 @@
 #SBATCH --exclude=cn-2f[3001-3012]
 #SBATCH -o hpc-eu-%x-%j.out
 set -euo pipefail
+# The node check (hpc-optimization docs/uta/known-issues.md): a bad node ends the job at once with exit 75, which means
+# "resubmit", not a model error. Submit with ~/bin/bad_nodes.py sbatch, which keeps the list of nodes to exclude.
+if [ -f ~/bin/node_preflight.sh ]; then bash ~/bin/node_preflight.sh || exit 75
+else echo "node_preflight.sh not in ~/bin: node not checked" >&2; fi
 ENV_NAME=${ENV_NAME:-critmin}
 JOBS=${JOBS:-12}
 # shellcheck source=/dev/null
