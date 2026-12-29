@@ -126,3 +126,10 @@ EB544,costs_policy.csv,confirmed,3.0%,% MFN statutory,"WTO IDB Korea 7502101000 
 EB334,costs_policy.csv,confirmed,"24,000",t/yr battery-grade LiOH,"PRN 23 Oct 2025, About the Guben Lithium Converter",yes,"'aiming to produce 24,000 tonnes of battery grade lithium hydroxide annually (... approximately 30 GWh'. Year checked on electrive 2026-06-25: 'may not start until 2029 at the earliest'."
 EB75,costs_policy.csv,confirmed,,,"C(2026) 8051 Annex, item (43), pp.4-5",n/a,"'(43) Urban Mining Factory - Printed Circuit Boards is an ongoing recycling project in Netherlands ... CRITICAL.' supply of Al, Cu, nickel (battery grade). No capacity in annex."
 EB540,costs_policy.csv,confirmed,5.0%,% MFN statutory,"WTO IDB Korea 2833292010 (for manufacturing secondary batteries), 2023-2025",yes,"'MFN statutory (legal/autonomous) duty 5.0%' in 2023, 2024 and 2025."
+EA435,capacity.csv,confirmed,1067300 (+5.48%),t,"body text, overview",yes,Checked 2026-12-29. The article does not state what the change is relative to; the row says how that was settled.
+EA436,capacity.csv,confirmed,819300 (+19.36% year on year),t,"body text, overview",yes,Checked 2026-12-29.
+EA437,capacity.csv,confirmed,248000 (-23.80%),t,"body text, overview",yes,"Checked 2026-12-29. Base of the change not stated, as EA435."
+EA438,capacity.csv,confirmed,6,"% of overseas production, September 2024",regional distribution paragraph,yes,"Checked 2026-12-29. Korea 74%, Japan 20%, 'Europe and other regions' 6%; Europe is not given alone."
+EA149,capacity.csv,confirmed,40,GWh/y,"JRC145289 Table 12, printed p.64 (PDF p.66)",yes,Checked 2026-12-29 against the saved report. Printed without a 2023 value in brackets.
+EA162,capacity.csv,confirmed,40,GWh/y of cells (equivalent),JRC139392 executive summary (PDF p.9),yes,Checked 2026-12-29 against the saved report.
+EA166,capacity.csv,confirmed,690,kt,JRC139392 section 4.4 (PDF p.53),yes,Checked 2026-12-29 against the saved report. All projects are nickel-based; LFP is not covered.

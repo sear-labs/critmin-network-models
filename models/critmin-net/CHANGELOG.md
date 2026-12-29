@@ -43,6 +43,10 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
     stops a cycle rather than running to the cap.
   - **The cluster job** `scripts/hpc/eu_horizon.slurm` runs the solver tests, then `scripts/eu_horizon.py`. First clean
     run 2026-12-29 (job 329951, PRELIMINARY): results and cautions in docs/eu-split.md.
+  - **Europe's cathode plants** (2026-12-29, after that run): EUR starts with 1.9% of the world's nickel-based cathode
+    and pCAM, taken from OTHER_ALLY, and 40 GWh a year of cathode plants, where it had none (`selected.csv`, EA149,
+    EA162, EA435-EA438). `NAMEPLATE` now also takes a capacity pool (`cath_nmc`). EUR set only: the default
+    model's inputs hash the same.
 
 - **The battery model is no longer PRELIMINARY** (Jones, 2026-12-12): its structure is final, and three papers use
   it. Exports' `run.json` now carry `preliminary: false` and a `cost_note` (`battery.COST_NOTE`) saying several costs
