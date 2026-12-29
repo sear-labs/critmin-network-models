@@ -69,8 +69,8 @@ below).
 Demand is fixed in the observed years, so mostly the differences between regions' offsets decide who produces; an
 amount added to every region alike moves only prices. Until 2026-12-29 nothing chose that amount, and the solver could
 return any (51 USD/kWh for 2023 NMC precursor on the UTA cluster). Now each region is held 0.01% above its share when
-the offsets are read (`HOLD_SLACK`), which leaves the smallest offsets that reproduce the shares. The cases and
-figures below were rerun after that change (2026-12-29, commit 196da04). The scenario set was not: it is 0.15.0's.
+the offsets are read (`HOLD_SLACK`), which leaves the smallest offsets that reproduce the shares. The cases,
+figures and scenario set below were rerun after that change (2026-12-29).
 
 ### Building and lead times
 
@@ -255,9 +255,6 @@ cathode and anode). 2025 demand is an input, so the test is where things were ma
 
 ### The scenario set
 
-These runs are 0.15.0's (2026-11-24), from before the calibration fix. Half of them keep the offsets, the setting that
-fix changes most.
-
 `scripts/battery_scenarios.py` runs every combination of the axes the sensitivity sweep and the backcast showed
 matter:
 
@@ -270,21 +267,27 @@ matter:
 | Persistence of 2024's patterns | fade by 2030; kept |
 | Cost path | low, mid, high |
 
-That is 192 runs, about 20 minutes on one machine with six at a time. Each run is exported for cem-impacts, and
-`scripts/battery_scenarios_summary.py` reads across them. All 192 solve with no unmet demand.
+That is 192 runs, 13 minutes on one machine with eight at a time (rerun 2026-12-29, commit 067ce56). Each run is
+exported for cem-impacts, and `scripts/battery_scenarios_summary.py` reads across them. All 192 solve with no unmet
+demand.
 
 | Result, 2040 | Range over the 192 runs | What moves it |
 |---|---|---|
-| China's share of cells | 73-95% | policy: 92% without floors, 75% with them |
+| China's share of cells | 72-94% | policy: 92% without floors, 75% with them |
 | US and allies' share of cells | 4-25% | policy: 7% without floors, 24% with them |
-| China's share of refined lithium | 63-87% | policy: 85% without floors, 73% with them |
+| China's share of refined lithium | 60-87% | policy: 84% without floors, 71% with them; then persistence: 83% fading, 78% kept |
 | Allies' share of lithium mining | 7-69% | new-mine costs (29% studies, 15% own cost), persistence, foresight |
-| China's share of lithium mining | 3-64% | persistence (3% fading, 32% kept) and foresight |
+| China's share of lithium mining | 3-63% | persistence (3% fading, 32% kept) and foresight |
 | Recycling (GWh-equivalent) | 920-1,580 | cost path, demand |
 | Cost against no policy | -18% to +31% | cost path, persistence; floors add about 7%, current law about 1% |
 
-Where cells and refining are made turns on policy alone; where lithium is mined turns on what nobody publishes (new
-mines' costs, how long today's patterns last, how far ahead investors look).
+Where cells and anode are made turns on policy alone: it explains 96-100% of the spread. Refining is less clear-cut:
+policy explains 64% of the spread in China's share of refined lithium, 44% for cobalt and 17% for nickel. Where lithium
+is mined turns on what nobody publishes (new mines' costs, how long today's patterns last, how far ahead investors
+look).
+
+Of these shares, only China's in refining moved much against the November set, and only in the runs that keep 2024's
+offsets: down 3 points for lithium and 1 for cobalt on average.
 
 Myopic runs had two artefacts until 0.15.1, both fixed:
 - A window charged a new plant's capital only to the window's end. A plant built in its last year then cost a

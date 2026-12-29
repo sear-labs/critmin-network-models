@@ -70,7 +70,8 @@ cathode plants and the calibration fix of the same day.
   calibration fix too. From 2030 the splits agree to 0.2%. Don't quote a region's precursor output for 2025-2029.
 - **Batteries, the 13 cases:** rerun 2026-12-29 after the calibration fix. Regions' total cells hold, but which chemistry a
   region makes in one year does not, nor does where precursor is made if 2024's offsets are kept (`battery-horizon.md`,
-  "What not to quote"). The 192-run scenario set is still from 0.15.0, before the fix.
+  "What not to quote"). The 192-run scenario set is rerun too: policy still decides where cells and
+  anode are made, but explains only 64% of the spread for refined lithium and 44% for cobalt.
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 
 ## New models, in the agreed order
