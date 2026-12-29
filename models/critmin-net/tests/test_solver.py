@@ -3,13 +3,11 @@
     pytest -q -m solver        # on a licensed machine, a few minutes
 
 The engine's own mechanics are checked on a toy network in tests/test_lifecycle.py, which the pip wheel's licence
-solves. The battery model's objectives are compared with tests/baseline/battery_0.16.0.json to 1e-6; a change that
-moves them on purpose regenerates that file and says why in the commit and CHANGELOG.md. The horizon's objective is
-stored once per operating system, because the calibration has several equally valid answers and the desktop (Windows)
-and the cluster (Linux) each repeat a different one, 0.40% apart.
+solves. The battery model's objectives are compared with tests/baseline/battery_0.16.0.json (one period to 1e-6, the
+horizon to 1e-4); a change that moves them on purpose regenerates that file and says why in the commit and
+CHANGELOG.md.
 """
 import json
-import platform
 from pathlib import Path
 
 import pytest
@@ -526,13 +524,26 @@ def test_horizon_myopic_floors_do_not_shrink_the_market(horizon):
 
 def test_battery_numbers_unchanged(battery_default, horizon):
     """The battery network (2023-2024, published defaults) and the horizon's cost case (STEPS, no policy) solve to
-    the stored objectives; the horizon's is this operating system's own (see the note in the baseline file)."""
+    the stored objectives; the horizon's to 1e-4, since its calibration can still move within the curves' 1% steps."""
     _, _, r = battery_default
     runs = horizon[-1]
-    system, stored = platform.system(), BASE["horizon_cost_steps_objective"]
     assert r["obj"] == pytest.approx(BASE["battery_run_objective"], rel=1e-6)
-    assert system in stored, f"no horizon baseline recorded on {system}; this run gave {runs['cost']['obj']!r}"
-    assert runs["cost"]["obj"] == pytest.approx(stored[system], rel=1e-6)
+    assert runs["cost"]["obj"] == pytest.approx(BASE["horizon_cost_steps_objective"], rel=1e-4)
+
+
+def test_horizon_calibration_does_not_depend_on_the_solver_path(horizon):
+    """Presolve=2 takes the solver another way to the same optimum. Before HOLD_SLACK it returned offsets with
+    1,809 USD/kWh added to every region alike, and an objective 4.5 times the default's."""
+    H, B, inp, cal, res = horizon
+    env = gp.Env(empty=True); env.setParam("OutputFlag", 0); env.setParam("Presolve", 2); env.start()
+    other = H.calibrate(inp, env=env)
+    for c in (cal, other):
+        shared = {}
+        for (g, r, y), v in c["offset"].items():
+            if c["target"][g, r, y] > 1e-9:
+                shared[g, y] = min(shared.get((g, y), v), v)
+        assert max(shared.values()) < 5.0          # what is left is real: the two years' prices are tied by stocks
+    assert H.run("cost", inputs=inp, cal=other)["obj"] == pytest.approx(res["cost"]["obj"], rel=1e-4)
 
 
 def test_horizon_build_embeds_in_another_model(horizon):

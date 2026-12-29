@@ -592,10 +592,13 @@ def _tables():
                 LEAD={s: {**_regional(v, f"LEAD:{s}"), **{r: int(x) for r, x in own.get(f"LEAD:{s}", {}).items()}}
                       for s, v in LEAD.items()})
 CAL_THREADS = 1                    # calibrate()'s solves: one Gurobi thread, so a machine repeats its own calibration
-                                   # (the targets can be met only to the curves' 1% price step, and inside that step the
-                                   # thread count picked which of several equally good calibrations a solve returned: up
-                                   # to 0.3% in the horizon cost case between 1, 4 and 20 threads; Jones, 2026-12-22. Machines can still differ: the UTA
-                                   # cluster's pinned answer is 0.40% from the desktop's, job 329204)
+                                   # (Jones, 2026-12-22)
+HOLD_SLACK = 1e-4                  # calibrate(): how far above its target a hold lets a region go when its dual is read.
+                                   # Held at exactly their shares, all regions bind at once, and any amount added to
+                                   # every region's offset is as valid as none: on 2026-12-29 the UTA cluster's 2023 NMC
+                                   # pCAM offsets held 51 USD/kWh of it, and Presolve=2 on the desktop 1,809. With room
+                                   # to spare (more than the solver's tolerance) one region has to be free of its hold,
+                                   # so the smallest offsets that do the job are the answer (docs/battery-horizon.md)
 CAL_ROUNDS = 8                     # calibrate(): refinement rounds, and the miss allowed, a share of the stage's output
 CAL_TOL = {None: 0.005, ('mine', 'graphite'): 0.04}   # graphite mining misses by up to 3.5% with rules of origin in
                                                       # the observed years: the split of anode between natural and
@@ -1054,16 +1057,18 @@ def _pool_coef(net, n):
     return 1.0
 
 
-def _solve(net, params, bkw, env=None, holds=None, fix=None, threads=None):
+def _solve(net, params, bkw, env=None, holds=None, fix=None, threads=None, slack=1e-9):
     import gurobipy as gp
     from gurobipy import GRB, quicksum
     m = gp.Model(env=env); m.Params.OutputFlag = 0
     if threads is not None:
         m.Params.Threads = threads
+    if slack > 1e-9:                               # the duals are wanted: the slack must exceed the solver's tolerance
+        m.Params.FeasibilityTol = 1e-9
     obj, h = N.build(m, params, net=net, **bkw)
     hc = {}
     for key, (nodes, x) in (holds or {}).items():
-        hc[key] = m.addConstr(quicksum(h["prod"][n, key[2]] for n in nodes) <= x * (1 + 1e-9) + 1e-9)
+        hc[key] = m.addConstr(quicksum(h["prod"][n, key[2]] for n in nodes) <= x * (1 + slack) + 1e-9)
     for (n, y), v in (fix or {}).items():
         h["newc"][n, y].lb = h["newc"][n, y].ub = v
     m.Params.Method = 1                            # dual simplex: barrier stalls on the open capacities (1e9) beside
@@ -1077,7 +1082,8 @@ def calibrate(inputs, knobs=None, env=None):
     observed share of the model's total, the totals iterated until they settle; the hold's dual is the offset, added
     to that region's curve, so it makes its observed output at the observed costs. Then the reference prices for the
     demand curves (each good's price in each region in 2024) and what each region bought of the base materials.
-    Its solves run on CAL_THREADS threads, so a machine repeats its own result; machines can differ.
+    The duals are read with HOLD_SLACK of room, so the offsets don't depend on the solver's path; its solves run on
+    CAL_THREADS threads.
     Returns dict(offset, target, price, buy, iterations)."""
     from gurobipy import GRB
     net, params, bkw, _, info = network(inputs, years=B.YEARS, knobs=knobs)
@@ -1110,6 +1116,10 @@ def calibrate(inputs, knobs=None, env=None):
             break
     else:
         raise RuntimeError("horizon.calibrate: the targets did not settle in 20 solves")
+    # the totals settled with exact holds; the duals are read with a little room (HOLD_SLACK)
+    m, h, hc = _solve(net, params, bkw, env, holds=holds, threads=CAL_THREADS, slack=HOLD_SLACK)
+    if m.Status != GRB.OPTIMAL:
+        raise RuntimeError(f"horizon.calibrate: the solve that reads the duals ended with status {m.Status}")
     offset = {key: max(0.0, -c.Pi) / h["weight"](key[2]) for key, c in hc.items()}
     cal = dict(offset=offset, target=target, iterations=it, price={}, buy={})
     # the curves step in 1% of price, so the offsets alone land each region within a step of its target; refine them:
@@ -1125,7 +1135,7 @@ def calibrate(inputs, knobs=None, env=None):
         if miss < 1.0:                             # every group within its tolerance
             break
         m, h, hc = _solve(net, params, bkw, env, holds={key: (nodes[key[0], key[1]], x) for key, x in target.items()},
-                          threads=CAL_THREADS)
+                          threads=CAL_THREADS, slack=HOLD_SLACK)
         for key, c in hc.items():
             offset[key] = offset.get(key, 0.0) + max(0.0, -c.Pi) / h["weight"](key[2])
     cal["rounds"], cal["miss"] = rounds, miss

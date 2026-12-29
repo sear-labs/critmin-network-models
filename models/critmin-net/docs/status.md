@@ -1,7 +1,7 @@
 # critmin-net: where it stands
 
-A running summary, updated as work lands. Last updated **2026-12-29**: the European split's results, now with
-Europe's cathode plants.
+A running summary, updated as work lands. Last updated **2026-12-29**: the horizon's calibration no longer
+depends on the solver or the machine, and the European results are rerun with it.
 The details live in each network's own doc and in `CHANGELOG.md`; this page says where things are and what is next.
 
 critmin-net is built on Erick C. Jones Jr.'s formulation, from an early six-stage lithium prototype by Sara Alavi.
@@ -38,8 +38,8 @@ Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-
 
 ## First European results (2026-12-29, PRELIMINARY)
 
-Cluster job 329958, from main at c5fc2bc. The table and all the cautions are in `eu-split.md`. This run includes
-Europe's existing cathode plants, which the first one (job 329951) left out.
+Cluster job 329967, at 4ebec5f. The table and all the cautions are in `eu-split.md`. This run includes Europe's existing
+cathode plants and the calibration fix of the same day.
 
 - **Processing 40% at home is the expensive benchmark:** 25.0 billion USD to 2040 on its own, against 28.4 for
   all four together (worldwide, discounted, 2024 USD). It barely moves Europe's cell price.
@@ -47,10 +47,8 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
   adds 3.0 billion USD.
 - **Recycling 25% adds 5.5 billion USD** with almost no change in the cell price.
 - **Mining 10% at home is missed for manganese** every year from 2030 to 2040, even at a 100 USD/kg penalty.
-- **Without the benchmarks Europe's cathode output stays small:** 23 GWh a year in 2030, 33 in 2035 and 11 in 2040.
+- **Without the benchmarks Europe's cathode output stays small:** 23 GWh a year in 2030, 32 in 2035 and 11 in 2040.
   With all four it reaches 299 GWh in 2040.
-- **Don't quote Europe's 2023 price for nickel-based cells:** the cluster gives 130 USD/kWh and the desktop 73, and the
-  cause isn't known. Prices from 2024 agree.
 
 ## What is left in the existing models
 
@@ -60,19 +58,16 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
   - distribution imports: Mexico against the allies is decided by cost, and what buyers value beyond cost is not
     modelled;
   - US waits are about half the quoted lead times (nothing is built in a two-year backcast).
-- **Batteries, European split:** find why the cluster's 2023 nickel cell price is off (above); replace what is still
-  borrowed from the allies (`regions.borrowed()`: mostly lead times, lithium and cobalt mining costs, some capital
-  costs).
+- **Batteries, European split:** replace what is still borrowed from the allies (`regions.borrowed()`: mostly lead times,
+  lithium and cobalt mining costs, some capital costs).
 - **Rare earths:** separation and magnet capacity by country are thin in public sources; the stockpile buyers'
   price response is a placeholder.
 - **Batteries:** the structure is final (no longer PRELIMINARY, 2026-12-12); several costs are price spreads or single projects (`costs()` says which), the thinnest
   inputs, and the next to improve.
 - **Engine:** recipes that change by year; a unit for every good; lead times by stage are partly done.
-- **Calibration is not unique** (2026-12-22): the horizon's calibrate() meets its targets only to the curves' 1%
-  price step, so several calibrations fit equally well, and the solve path chose one (up to 0.3% in the cost case).
-  Pinned to one thread for now (0.19.0), which makes it repeatable on one machine. The desktop and the
-  cluster still differ by 0.40%, so each operating system has its own stored baseline (2026-12-29). The lasting fix makes it unique,
-  for example a tie-break in the held solves or finer steps in the observed years.
+- **Batteries, 2025-2029:** where nickel-based precursor is made in these years is close to a tie in cost, so the split
+  between regions can swing by half the world's low-nickel output between solver settings. It did before the
+  calibration fix too. From 2030 the splits agree to 0.2%. Don't quote a region's precursor output for 2025-2029.
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 
 ## New models, in the agreed order
@@ -97,7 +92,7 @@ Europe's existing cathode plants, which the first one (job 329951) left out.
 
 ## Next
 
-1. **The European split**: trace the 2023 price, fill what EUR still borrows from ALLY, then couple it
+1. **The European split**: fill what EUR still borrows from ALLY, then couple it
    with a European energy model (docs/eu-split.md).
 1. **Transformer forward run to 2040** (local build first): builds with lead times, Texas and US demand, scenarios
    on tariffs, qualification, a domestic GOES expansion and amorphous cores.

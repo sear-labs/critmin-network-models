@@ -66,6 +66,12 @@ than it did. After 2024 the offsets fade to nothing by 2030 (`wedge_carry`), so 
 is the model's decision. The fade fits observed 2025 better than dropping the offsets at once (see the backcast
 below).
 
+Demand is fixed in the observed years, so mostly the differences between regions' offsets decide who produces; an
+amount added to every region alike moves only prices. Until 2026-12-29 nothing chose that amount, and the solver could
+return any (51 USD/kWh for 2023 NMC precursor on the UTA cluster). Now each region is held 0.01% above its share when
+the offsets are read (`HOLD_SLACK`), which leaves the smallest offsets that reproduce the shares. The figures and
+numbers in this document are from 0.18.0 or earlier; the cost case's objective has moved 0.47% since.
+
 ### Building and lead times
 
 Capital costs are annualised at 8% over 25 years, and every cost is discounted at 8%. Lead times are years from
