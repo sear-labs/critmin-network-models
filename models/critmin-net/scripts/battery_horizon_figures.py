@@ -1,9 +1,11 @@
-"""Figures for docs/battery-horizon.md, from results/battery_horizon/ (scripts/battery_horizon.py writes it) and the
+"""Figures for docs/battery-horizon.md (or, with --offsets none and --out, for the cases without fitted offsets), from results/battery_horizon/ (scripts/battery_horizon.py writes it) and the
 horizon's own curves. Needs a full Gurobi licence for the curve examples.
 
     PYTHONPATH=src python scripts/battery_horizon.py
     PYTHONPATH=src python scripts/battery_horizon_figures.py
+    PYTHONPATH=src python scripts/battery_horizon_figures.py --offsets none --out <folder>
 """
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -58,7 +60,7 @@ def fig_cells(P):
     for ax, c in zip(axes.flat, cases):
         q = P[(P.demand == "STEPS") & (P.case == c) & (P.stage == "cell")]
         stacked(ax, q, c, "GWh of cells")
-    fig.suptitle("Where cells are made, STEPS demand (left of the dashed line: observed, calibrated)", x=0.01,
+    fig.suptitle("Where cells are made, STEPS demand (left of the dashed line: 2023-2024)", x=0.01,
                  ha="left", fontsize=11, color=INK)
     fig.tight_layout()
     fig.savefig(OUT / "cells_by_case.png", dpi=150)
@@ -78,10 +80,9 @@ def fig_lithium(P):
 
 
 def fig_costs(S):
-    s = S[~S.case.isin(["no policy, myopic", "no policy, offsets kept",            # these count other things
-                        "no policy, new mines at own cost"])].copy()
-    base = s[s.case == "no policy"].set_index("demand").resource_cost
-    s["delta"] = (s.resource_cost - s.demand.map(base)) / 1000.0
+    s = S[~S.case.str.startswith("no policy, ")].copy()            # these count other things
+    s["net"] = s.resource_cost - s.floor_penalty - s.value_served   # resources used, less what the demand served is worth
+    s["delta"] = (s.net - s.demand.map(s[s.case == "no policy"].set_index("demand").net)) / 1000.0
     s = s[s.case != "no policy"]
     fig, ax = plt.subplots(figsize=(7.5, 3.4), facecolor=SURFACE)
     labels = [f"{c} ({d})" for d, c in zip(s.demand, s.case)]
@@ -90,7 +91,7 @@ def fig_costs(S):
         ax.text(v + 0.8, i, f"+{v:.0f}", va="center", fontsize=8, color=INK)
     ax.set_yticks(range(len(s)), labels)
     ax.invert_yaxis()
-    style(ax, "Resource cost over the no-policy case, 2023-2040", "")
+    style(ax, "Cost over the no-policy case, 2023-2040: resources and demand given up", "")
     ax.set_xlabel("billion USD, discounted at 8% to 2024; tariffs and credits (transfers) excluded", fontsize=8,
                   color=MUTED)
     ax.grid(axis="x", color=GRID); ax.grid(axis="y", visible=False)
@@ -98,10 +99,10 @@ def fig_costs(S):
     fig.savefig(OUT / "cost_by_case.png", dpi=150)
 
 
-def fig_curves():
+def fig_curves(fit=True):
     from critmin_net import horizon as H
     inp = H.load("STEPS")
-    cal = H.calibrate(inp)
+    cal = H.calibrate(inp, fit=fit)
     net, params, bkw, _, _ = H.network(inp, cal=cal)
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.4), facecolor=SURFACE)
     ax = axes[0]
@@ -117,11 +118,11 @@ def fig_curves():
                 ax.step(xs[1:], ps, where="pre", color="#1baf7a", linestyle=ls, linewidth=2, label=str(y))
     ax.set_ylim(0, 60); ax.set_xlim(0, 600)
     ax.legend(frameon=False, fontsize=8, title="year", title_fontsize=8)
-    style(ax, "Supply curve: allied (Australian) lithium mining", "USD per kg Li (offset included)")
+    style(ax, "Supply curve: allied (Australian) lithium mining", "USD per kg Li" + (" (offset included)" if fit else ""))
     ax.set_xlabel("kt lithium a year", fontsize=8.5, color=MUTED)
     ax.annotate("2035: operations at their own costs, then new" + chr(10) + "capacity at the region's cost, then rising",
                 xy=(130, 24), fontsize=7.5, color=INK)
-    ax.annotate("2024: with the calibration's offset (+21)", xy=(130, 40), fontsize=7.5, color=INK)
+    ax.annotate("2024: with the calibration's offset (+21)" if fit else "2024: operations at their own costs", xy=(130, 40) if fit else (260, 45), fontsize=7.5, color=INK)
     ax = axes[1]
     for (g, r, y), blocks in bkw["demand_curve"].items():
         if g == ('use', 'ev') and r == 'US' and y in (2030, 2040):
@@ -139,13 +140,22 @@ def fig_curves():
 
 
 def main():
+    global RES, OUT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offsets", choices=["fading", "none"], default="fading")
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args()
+    if a.offsets == "none" and a.out is None:
+        ap.error("--offsets none needs --out: docs/figures/ holds the fading-offset figures")
+    RES = RES.with_name("battery_horizon_nooffsets") if a.offsets == "none" else RES
+    OUT = a.out or OUT
     OUT.mkdir(parents=True, exist_ok=True)
     P = pd.read_csv(RES / "production.csv")
     S = pd.read_csv(RES / "summary.csv")
     fig_cells(P)
     fig_lithium(P)
     fig_costs(S)
-    fig_curves()
+    fig_curves(a.offsets == "fading")
     print("written to", OUT)
 
 

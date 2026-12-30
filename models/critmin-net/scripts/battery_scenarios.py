@@ -1,11 +1,13 @@
 """The battery horizon's scenario set: every combination of the axes below (the knobs the sensitivity sweep and the
 2025 backcast showed move results), each run exported for cem-impacts and summarised.
 
-Axes (AXES): demand path x policy x new-mine costs x foresight x persistence of 2024's patterns x cost path.
+Axes (AXES): demand path x policy x new-mine costs x foresight x persistence of 2024's patterns x cost path: 288 runs.
+Persistence is what is done with the calibration's offsets (costs the sourced data leave unexplained in 2023-2024):
+"nooffsets" fits none (horizon.calibrate(fit=False)); "fade2030" and "kept" fit them, then fade or keep them.
 Each run's export goes to results/battery_scenarios/export/<name>/ (critmin_net.export); summary.csv has one row per
 run; production.csv the regional output of the main stages. Resumable: a run whose export exists is skipped (pass
 --redo to rerun). Needs a full Gurobi licence. Each perfect-foresight run takes seconds, a myopic one about half a
-minute; the whole set about an hour on one machine, less with --jobs.
+minute; the whole set about three hours one at a time, about 20 minutes with --jobs 8.
 
     PYTHONPATH=src python scripts/battery_scenarios.py --list          # the runs, nothing solved
     PYTHONPATH=src python scripts/battery_scenarios.py --jobs 4        # all, four at a time
@@ -35,11 +37,22 @@ AXES = {
                "current+controls": dict(scenario="cost", policy={"china_controls": {"from_year": 2027}})},
     "newmines": {"studies": {}, "owncost": {"knobs": {"greenfield": {}}}},
     "foresight": {"perfect": {}, "5yr": {"foresight": 5}},
-    "persistence": {"fade2030": {}, "kept": {"knobs": {"wedge_carry": {2024: 1.0, 2025: 1.0}}}},
+    "persistence": {"nooffsets": {"fit": False}, "fade2030": {}, "kept": {"knobs": {"wedge_carry": {2024: 1.0, 2025: 1.0}}}},
     "costpath": {"mid": {}, "low": {"knobs": {"cost_path": "low"}}, "high": {"knobs": {"cost_path": "high"}}},
 }
 SHOW = [('mine', 'Li'), ('mine', 'Ni'), ('mine', 'Co'), ('mine', 'graphite'), ('refine', 'Li'), ('refine', 'Ni'),
         ('refine', 'Co'), ('anode', 'anode'), ('cath', 'lfp'), ('cath', 'nmc_hi'), ('cath', 'nmc_lo'), ('cell', 'cell')]
+
+
+def costs(r, knobs=None):
+    """What a run cost, discounted to 2024, million USD: resource_cost (the solve's, without tariffs and credits), the
+    onshoring floors' penalties inside it (ours: 100 USD per kg or kWh missed, not a cost anyone pays), the value of the
+    demand served, and the floors' shortfall in units. A policy's cost is the change in resource_cost - floor_penalty
+    - value_served from the same run without it: resources used, plus demand given up."""
+    p = {**H.KNOBS, **(knobs or {})}["floor_penalty"]
+    return dict(resource_cost=r["resource_cost"], value_served=r["value"],
+                floor_penalty=sum(p * v / 1.08 ** (k[-1] - 2024) for k, v in r["floor_short"].items()),
+                floor_short=sum(r["floor_short"].values()))
 
 
 def runs():
@@ -61,12 +74,12 @@ def arguments(spec):
     return kw, knobs
 
 
-def calibration(demand):
-    """The calibration for a demand path, cached (it does not depend on the later years' knobs)."""
-    f = OUT / f"cal_{demand}.pkl"
+def calibration(demand, fit=True):
+    """The calibration for a demand path, cached (it does not depend on the later years' knobs); fit=False: no offsets."""
+    f = OUT / (f"cal_{demand}.pkl" if fit else f"cal_{demand}_nooffsets.pkl")
     if f.is_file():
         return pickle.loads(f.read_bytes())
-    cal = H.calibrate(H.load(demand))
+    cal = H.calibrate(H.load(demand), fit=fit)
     f.write_bytes(pickle.dumps(cal))
     return cal
 
@@ -78,12 +91,13 @@ def solve(spec, redo=False):
         return name, None
     kw, knobs = arguments(spec)
     inp = H.load(spec["demand"])
+    fit = kw.pop("fit", True)
     t = time.time()
-    r = H.run(kw.pop("scenario", "cost"), inputs=inp, cal=calibration(spec["demand"]), knobs=knobs or None, **kw)
+    r = H.run(kw.pop("scenario", "cost"), inputs=inp, cal=calibration(spec["demand"], fit), knobs=knobs or None, **kw)
     if r["status"] != 2:
         return name, dict(spec, name=name, status=r["status"])
     E.write(r, folder, scenario=name, meta=dict(axes=spec, knobs=sorted(knobs), preliminary=False, cost_note=COST_NOTE))
-    row = dict(spec, name=name, status=2, seconds=round(time.time() - t, 1), resource_cost=r["resource_cost"],
+    row = dict(spec, name=name, status=2, seconds=round(time.time() - t, 1), **costs(r, knobs),
                tariffs_paid=r["tariffs_paid"], credits=r["credits"], unmet=sum(r["short"].values()),
                recycled_2040=sum(v for (q, y), v in r["recycled"].items() if y == 2040),
                yards_2040=sum(v for k, v in r["detail"]["stock"].items() if k[3] == 2040))
@@ -120,8 +134,8 @@ def main():
         print(f"{len(todo)} runs")
         return
     OUT.mkdir(parents=True, exist_ok=True)
-    for d in sorted({s["demand"] for s in todo}):          # calibrate once per demand, before any workers
-        calibration(d)
+    for d, fit in sorted({(s["demand"], s["persistence"] != "nooffsets") for s in todo}):   # once each, before any workers
+        calibration(d, fit)
     t0 = time.time()
     if a.jobs > 1:
         with ProcessPoolExecutor(a.jobs) as pool:

@@ -166,7 +166,9 @@ about three seconds.
 
 ## What it shows
 
-These are STEPS demand, discounted to 2024, with resource cost excluding tariffs and credits (transfers).
+These are STEPS demand, discounted to 2024, with 2024's offsets fading by 2030 (the default). `--offsets none` runs the same cases
+with no cost fitted to 2023-2024; "The scenario set" below shows what that changes. A policy's cost is what it adds to the same run
+without it: resources used plus the value of the demand given up, without tariffs and credits (transfers).
 Nothing is unmet in any case.
 
 ![Where cells are made](figures/cells_by_case.png)
@@ -193,11 +195,11 @@ Nothing is unmet in any case.
 - **Pyromet+ is never chosen,** not even Umicore's existing plant. Hydromet+ also recovers the lithium and manganese
   that pyromet+ loses to slag. It is there for scenarios, such as limits on hydromet+ or a low lithium price.
 
-![Resource cost by case](figures/cost_by_case.png)
+![Cost by case](figures/cost_by_case.png)
 
-- **Onshoring** adds about 44 B USD (2.9%) to the discounted 2023-2040 cost, or 68 B USD with current policy as
-  well.
-- **Current policy alone** adds 14 B USD and pays 40 B USD of credits. China's export controls add under 1 B USD
+- **Onshoring** costs about 69 B USD over 2023-2040 (4.5% of the no-policy resource cost), or 91 B USD (5.9%) with current policy
+  as well.
+- **Current policy alone** costs 19 B USD (1.3%) and pays 40 B USD of credits. China's export controls add under 1 B USD
   more.
 - Totals include 2024's offsets while they fade (to 2030), so they are not comparable with 0.14.0's.
 
@@ -247,7 +249,10 @@ cathode and anode). 2025 demand is an input, so the test is where things were ma
 - With the offsets fading to 2030, the regional shares miss by 2.9 percentage points on average, and by 12.6 at
   most (China's share of nickel-based cathode: 54% against 67%).
 - Dropping the offsets at once in 2025 missed by 4.3 on average and 18.9 at most (cobalt refining). The allies'
-  cells fell to 2% against 12% observed; with the fade they are 7%. Keeping the offsets forever missed by 3.4.
+  cells fell to 2% against 12% observed; with the fade they are 7%. Keeping the offsets forever missed by 3.3.
+- With no offsets at all (`--offsets none`) it misses by 5.0, and 20.4 at most (cobalt refining, rest of world).
+- Assuming nothing changed from 2024 misses by 1.9, better than any of these: the model compares scenarios, it does not forecast.
+  `backcast-2020.md` tests it over five years.
 - Close: graphite mining, refined lithium (China 75% against 74%), LFP cathode, anode, China's cells (80% against
   82%).
 - Furthest: nickel mining (allies 24% against 15%), cobalt from nickel mines (rest of world 15% against 22%), the
@@ -264,30 +269,33 @@ matter:
 | Policy | none; current law; current law plus onshoring floors; current law plus China's export controls |
 | New mines | the greenfield studies' costs; each region's own cost |
 | Foresight | perfect; five years (myopic) |
-| Persistence of 2024's patterns | fade by 2030; kept |
+| Persistence of 2024's patterns | no offsets fitted; fade by 2030; kept |
 | Cost path | low, mid, high |
 
-That is 192 runs, 13 minutes on one machine with eight at a time (rerun 2026-12-29, commit 067ce56). Each run is
-exported for cem-impacts, and `scripts/battery_scenarios_summary.py` reads across them. All 192 solve with no unmet
+That is 288 runs, 20 minutes on one machine with eight at a time (2026-12-30). Each run is
+exported for cem-impacts, and `scripts/battery_scenarios_summary.py` reads across them. All 288 solve with no unmet
 demand.
 
-| Result, 2040 | Range over the 192 runs | What moves it |
+| Result, 2040 | Range over the 288 runs | What moves it |
 |---|---|---|
-| China's share of cells | 72-94% | policy: 92% without floors, 75% with them |
+| China's share of cells | 72-94% | policy: 91% without floors, 75% with them |
 | US and allies' share of cells | 4-25% | policy: 7% without floors, 24% with them |
-| China's share of refined lithium | 60-87% | policy: 84% without floors, 71% with them; then persistence: 83% fading, 78% kept |
-| Allies' share of lithium mining | 7-69% | new-mine costs (29% studies, 15% own cost), persistence, foresight |
-| China's share of lithium mining | 3-63% | persistence (3% fading, 32% kept) and foresight |
-| Recycling (GWh-equivalent) | 920-1,580 | cost path, demand |
-| Cost against no policy | -18% to +31% | cost path, persistence; floors add about 7%, current law about 1% |
+| China's share of refined lithium | 60-87% | policy: 84% without floors, 72% with them; then persistence: 83% with none or fading, 78% kept |
+| Allies' share of lithium mining | 7-69% | about 65% with the studies' costs, perfect foresight and offsets not kept; 8-20% in every other combination |
+| China's share of lithium mining | 3-63% | 60% with offsets kept and perfect foresight; 3-4% otherwise |
+| Recycling (GWh-equivalent) | 880-1,580 | cost path, persistence, demand |
+| A policy's cost | 0-8% | policy: current law about 1%; with floors 5.5% with perfect foresight, 6.7% with five years |
 
 Where cells and anode are made turns on policy alone: it explains 96-100% of the spread. Refining is less clear-cut:
-policy explains 64% of the spread in China's share of refined lithium, 44% for cobalt and 17% for nickel. Where lithium
+policy explains 63% of the spread in China's share of refined lithium, 53% for cobalt and 19% for nickel. Where lithium
 is mined turns on what nobody publishes (new mines' costs, how long today's patterns last, how far ahead investors
 look).
 
-Of these shares, only China's in refining moved much against the November set, and only in the runs that keep 2024's
-offsets: down 3 points for lithium and 1 for cobalt on average.
+**A five-year view is shorter than some lead times.** A refinery takes 5 years in the US and 6 in the allies, so with that view the
+refining floors are mostly missed (96% of the lithium they require in 2040, 80% of the nickel, 73% of the cobalt, in the central
+case without offsets); with seven years all three are met by 2040. The allies' share of lithium mining moves the same way: 17% with
+five years in view, 45% with seven, 68% from eight on. The floors' penalty (`floor_penalty`) is in `resource_cost` but not in a
+policy's cost.
 
 Myopic runs had two artefacts until 0.15.1, both fixed:
 - A window charged a new plant's capital only to the window's end. A plant built in its last year then cost a

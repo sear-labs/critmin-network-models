@@ -6,6 +6,10 @@ variance_shares.csv attributes each result's spread over the full factorial to t
 the share of the result's total sum of squares explained by its means at each level (first-order, the eta-squared
 of a balanced design); what the main effects leave is interactions between axes.
 
+policy_cost_pct is a policy's cost against the same run without it, in percent of that run's resource cost: resources
+used plus the value of demand given up, without tariffs, credits and the floors' penalties (battery_scenarios.costs()).
+cost_vs_no_policy_pct is the older measure: resource cost alone, penalties in, against the mean no-policy run.
+
 EXCLUDE: runs to leave out, as {axis: value} filters; none since 0.15.1, which fixed the two myopic artefacts the
 first full run showed (share floors met by shrinking the market; plants built for a window's last year and
 abandoned).
@@ -52,8 +56,14 @@ def main():
     base = S.groupby("demand").resource_cost.transform(
         lambda c: c[(S.loc[c.index, "policy"] == "none")].mean())
     S["cost_vs_no_policy_pct"] = (S.resource_cost / base - 1) * 100
+    net = S.resource_cost - S.floor_penalty - S.value_served        # resources used, less what the demand served is worth
+    match = [a for a in AXES if a != "policy"]                     # against the same run without policy
+    none = S[S.policy == "none"].set_index(match).index
+    ref = {k: (n, c) for k, n, c in zip(none, net[S.policy == "none"], S.resource_cost[S.policy == "none"])}
+    keys = list(S[match].itertuples(index=False, name=None))
+    S["policy_cost_pct"] = [(n - ref[k][0]) / ref[k][1] * 100 for k, n in zip(keys, net)]
     S.to_csv(OUT / "headlines.csv", index=False)
-    cols = list(HEADLINES) + ["recycled_2040", "yards_2040", "cost_vs_no_policy_pct"]
+    cols = list(HEADLINES) + ["recycled_2040", "yards_2040", "cost_vs_no_policy_pct", "policy_cost_pct"]
     rows = []
     for c in cols:
         rows.append(dict(result=c, axis="(all runs)", value="min", mean=S[c].min()))

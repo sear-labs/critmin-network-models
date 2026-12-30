@@ -70,8 +70,13 @@ cathode plants and the calibration fix of the same day.
   calibration fix too. From 2030 the splits agree to 0.2%. Don't quote a region's precursor output for 2025-2029.
 - **Batteries, the 13 cases:** rerun 2026-12-29 after the calibration fix. Regions' total cells hold, but which chemistry a
   region makes in one year does not, nor does where precursor is made if 2024's offsets are kept (`battery-horizon.md`,
-  "What not to quote"). The 192-run scenario set is rerun too: policy still decides where cells and
-  anode are made, but explains only 64% of the spread for refined lithium and 44% for cobalt.
+  "What not to quote").
+- **Batteries, nothing fitted:** the battery paper's main version fits no cost to 2023-2024 (2026-12-30); offsets are a scenario
+  axis (none, fading, kept), so the set is now 288 runs. The code's default still fits them, since cem-impacts and paper 2 read
+  those runs. Policy decides where cells and anode are made with or without offsets, and explains 63% of the spread for refined
+  lithium and 53% for cobalt. Without offsets the model misses 2025 by 5.0 points (2.9 with them fading, 1.9 for no change).
+- **Batteries, two things to look at:** a five-year view is shorter than a US or allied refinery's lead time, so it misses the
+  refining floors; and without offsets recycling falls in 2040, the last year, perhaps an effect of the horizon's end.
 - **Batteries, does it predict?** Started in 2020 with nothing fitted, the model's 2025 regional shares miss by 7.3 points on
   average. Assuming nothing changed since 2020 misses by 8.2, or 7.1 if cells are taken from 2020's plants, so the model
   only ties. With offsets fitted to 2019-2020 it misses by 5.7 to 6.6. It puts too much refined lithium in China and

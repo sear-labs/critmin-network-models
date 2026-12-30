@@ -7,8 +7,13 @@ demand, with perfect foresight; and, for STEPS, the cost case myopic (five years
 costs (the calibration's offsets) kept after 2024, and with new mines at their region's own cost instead of the
 greenfield studies' (the sensitivity lithium's regional split turns on). Needs a full Gurobi licence; about a minute.
 
+--offsets none runs the cases with no offsets fitted to 2023-2024 (horizon.calibrate(fit=False)), beside two with them
+(fading and kept), and writes to results/battery_horizon_nooffsets/.
+
     PYTHONPATH=src python scripts/battery_horizon.py
+    PYTHONPATH=src python scripts/battery_horizon.py --offsets none
 """
+import argparse
 from pathlib import Path
 
 import pandas as pd
@@ -16,6 +21,8 @@ import pandas as pd
 from critmin_net import export as E
 from critmin_net import horizon as H
 from critmin_net.battery import COST_NOTE
+
+from battery_scenarios import costs
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "battery_horizon"
 KEEP = {"wedge_carry": {2024: 1.0, 2025: 1.0}}    # today's unexplained costs (the calibration's offsets) kept
@@ -26,23 +33,30 @@ CASES = [("no policy", "cost", None, None, None), ("policy", "cost", {}, None, N
          ("policy + China controls", "cost", CONTROLS, None, None),
          ("no policy, myopic", "cost", None, 5, None), ("no policy, offsets kept", "cost", None, None, KEEP),
          ("no policy, new mines at own cost", "cost", None, None, NO_GF)]
+# --offsets none: the last field says whether the calibration's offsets are fitted
+CASES_NONE = [c + (False,) for c in CASES if c[0] != "no policy, offsets kept"] + [
+    ("no policy, offsets fading", "cost", None, None, None, True), ("no policy, offsets kept", "cost", None, None, KEEP, True)]
 SHOW = [('mine', 'Li'), ('refine', 'Li'), ('refine', 'Ni'), ('anode', 'anode'), ('cath', 'lfp'), ('cath', 'nmc_hi'),
         ('cell', 'cell')]
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offsets", choices=["fading", "none"], default="fading")
+    none = ap.parse_args().offsets == "none"
+    out = OUT.with_name("battery_horizon_nooffsets") if none else OUT
+    out.mkdir(parents=True, exist_ok=True)
     prod, built, served, summary = [], [], [], []
     for demand in ("STEPS", "CPS"):
         inp = H.load(demand)
-        cal = H.calibrate(inp)
-        for name, sc, pol, fs, kn in CASES:
-            if (fs or kn) and demand != "STEPS":
+        cals = {fit: H.calibrate(inp, fit=fit) for fit in ((True, False) if none else (True,))}
+        for name, sc, pol, fs, kn, fit in (CASES_NONE if none else [c + (True,) for c in CASES]):
+            if (fs or kn or (none and fit)) and demand != "STEPS":
                 continue
-            r = H.run(sc, inputs=inp, cal=cal, policy=pol, foresight=fs, knobs=kn)
+            r = H.run(sc, inputs=inp, cal=cals[fit], policy=pol, foresight=fs, knobs=kn)
             assert r["status"] == 2, (demand, name, r["status"])
             slug = f"{demand}_{name}".replace(" + ", "_").replace(", ", "_").replace(" ", "-")
-            E.write(r, OUT / "export" / slug, scenario=f"{demand}, {name}",
+            E.write(r, out / "export" / slug, scenario=f"{demand}, {name}",
                     meta=dict(demand=demand, case=name, scenario_kind=sc, policy=pol is not None, foresight=fs,
                               knobs=sorted(kn) if kn else [], preliminary=False, cost_note=COST_NOTE))
             tag = dict(demand=demand, case=name)
@@ -52,15 +66,15 @@ def main():
                 built.append(dict(tag, stage=s, key=k, region=rg, online=y, built=v))
             for (g, rg, y), v in r["served"].items():
                 served.append(dict(tag, good=f"{g[0]}:{g[1]}", region=rg, year=y, served=v))
-            summary.append(dict(tag, resource_cost=r["resource_cost"], tariffs_paid=r["tariffs_paid"],
+            summary.append(dict(tag, **costs(r, kn), tariffs_paid=r["tariffs_paid"],
                                 credits=r["credits"], unmet=sum(r["short"].values()),
                                 recycled_2040=sum(v for (q, y), v in r["recycled"].items() if y == 2040)))
     P = pd.DataFrame(prod)
-    P.to_csv(OUT / "production.csv", index=False)
-    pd.DataFrame(built).to_csv(OUT / "built.csv", index=False)
-    pd.DataFrame(served).to_csv(OUT / "served.csv", index=False)
+    P.to_csv(out / "production.csv", index=False)
+    pd.DataFrame(built).to_csv(out / "built.csv", index=False)
+    pd.DataFrame(served).to_csv(out / "served.csv", index=False)
     S = pd.DataFrame(summary)
-    S.to_csv(OUT / "summary.csv", index=False)
+    S.to_csv(out / "summary.csv", index=False)
     print("Discounted (8%, to 2024) million USD; resource cost excludes tariffs and credits (transfers).")
     print(S.round(0).to_string(index=False))
     for (demand, name), q in P.groupby(["demand", "case"], sort=False):
