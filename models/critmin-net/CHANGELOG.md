@@ -27,6 +27,12 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
     192-run scenario set is rerun too: policy now explains less of where lithium (70% to 64% of the spread) and cobalt
     (60% to 44%) are refined; cells, anode and lithium mining hold.
   - scripts/hpc/battery_scenarios.slurm runs that set as a cluster job. Not yet run there.
+- **The horizon can start in earlier years** (`backcast_start.use()`), to test it further ahead than one year; the default start and
+  its results are unchanged. New options: `calibrate(fit=False)` (no offsets), `run(until=)`, a policy that depends on the
+  year a myopic run solves from, and `known_to` (policy taken to continue, nothing later foreseen).
+  `scripts/battery_backcast_2020.py` starts in 2020 and compares 2025; its 2019-2020 inputs stay outside this repository
+  (paid data at second hand). docs/backcast-2020.md has the rules, set first, and the result: with nothing fitted, no
+  better than assuming that 2020's plants and shares stayed put.
 
 - **Europe as a region of its own, opt-in** (`regions.use("EUR")`; docs/eu-split.md). EUR is EU-27 plus the UK and
   Norway, and OTHER_ALLY is the rest of ALLY. Off by default, and the default model is unchanged: load(), network() and
