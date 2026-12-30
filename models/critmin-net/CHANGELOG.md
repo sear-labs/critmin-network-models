@@ -27,6 +27,14 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
     192-run scenario set is rerun too: policy now explains less of where lithium (70% to 64% of the spread) and cobalt
     (60% to 44%) are refined; cells, anode and lithium mining hold.
   - scripts/hpc/battery_scenarios.slurm runs that set as a cluster job. Not yet run there.
+- **Offsets are a scenario axis.** `battery_scenarios.py`'s persistence axis gains `nooffsets` (`calibrate(fit=False)`), so the set
+  is 288 runs; `battery_horizon.py`, `battery_backcast.py` and `battery_horizon_figures.py` take `--offsets`. Defaults and the
+  exports are unchanged, and the 192 earlier runs reproduce exactly.
+- **A policy's cost counts the demand it prices out, and not our penalty.** It was the change in resource cost alone, which falls
+  when dearer batteries cut demand (current law without offsets came out below zero) and held the 100 USD per unit penalty on
+  missed onshoring floors (13.9% of the cost in the five-year runs). `battery_scenarios.costs()` separates them and the summary
+  writes `policy_cost_pct`: law with floors is about 7% with a five-year view, not 11%. docs/battery-horizon.md's costs and its cost
+  figure use it.
 - **The horizon can start in earlier years** (`backcast_start.use()`), to test it further ahead than one year; the default start and
   its results are unchanged. New options: `calibrate(fit=False)` (no offsets), `run(until=)`, a policy that depends on the
   year a myopic run solves from, and `known_to` (policy taken to continue, nothing later foreseen).

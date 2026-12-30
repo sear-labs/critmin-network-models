@@ -8,8 +8,9 @@ are; IEA's Global EV Outlook 2026 for cells; IEA's Global Critical Minerals Outl
 anode, whose cathode and anode shares are China's alone and given as text: "98", "two-thirds (~67)", ">90", read as
 the number, a lower bound for ">"). Nickel-based cathode compares with high- and low-nickel NMC together.
 
-    PYTHONPATH=src python scripts/battery_backcast.py
+    PYTHONPATH=src python scripts/battery_backcast.py [--offsets none]
 """
+import argparse
 from pathlib import Path
 
 import pandas as pd
@@ -43,11 +44,21 @@ def model_shares(r, y):
     return pd.DataFrame(rows)
 
 
+# the calibration's offsets: (fitted to 2023-2024?, share kept by year)
+RUNS = {"fading": (True, None), "dropped": (True, {2024: 1.0, 2025: 0.0}), "kept": (True, {2024: 1.0, 2025: 1.0}),
+        "none": (False, None)}
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offsets", choices=list(RUNS), default="fading")
+    offsets = ap.parse_args().offsets
+    fit, carry = RUNS[offsets]
     OUT.mkdir(parents=True, exist_ok=True)
     inp = H.load("STEPS")
-    cal = H.calibrate(inp)
-    r = H.run("cost", inputs=inp, cal=cal, policy={})     # 2025 had the policy then in force
+    cal = H.calibrate(inp, fit=fit)
+    r = H.run("cost", inputs=inp, cal=cal, policy={},     # 2025 had the policy then in force
+              knobs={"wedge_carry": carry} if carry else None)
     M = pd.concat([model_shares(r, 2024), model_shares(r, 2025)], ignore_index=True)
     if OBS.is_file():
         O = pd.read_csv(OBS)
@@ -60,11 +71,13 @@ def main():
             observed_share=("share", "sum"), ids=("id", lambda s: " ".join(map(str, s))))
         M = M.merge(O, on=["stage", "good", "model_region", "year"], how="left")
         M["miss_points"] = (M.model_share - M.observed_share) * 100
-    M.to_csv(OUT / "backcast.csv", index=False)
+    M.to_csv(OUT / ("backcast.csv" if offsets == "fading" else f"backcast_{offsets}.csv"), index=False)
     show = M[M.year == 2025].copy()
     show["model_share"] = (show.model_share * 100).round(1)
     if "observed_share" in show:
         show["observed_share"] = (show.observed_share * 100).round(1)
+    if "miss_points" in show:
+        print(f"offsets {offsets}: mean miss {show.miss_points.abs().mean():.2f} points, largest {show.miss_points.abs().max():.1f}")
     print("2025, policy then in force; shares of world output in %")
     print(show.drop(columns=["model_amount"]).to_string(index=False))
 
