@@ -635,12 +635,19 @@ def apply_policy(net, bkw, years, later_policy):
     """Tariffs and 45X on the network: the policy in force in the observed years always (they were calibrated with
     it), and after them `later_policy` (policy.py: dict(law=, s232=, tariffs=, credits=, feoc=, china_controls=), or
     None for none). china_controls: dict(targets=, from_year=, goods=) (policy.china_controls()) closes China's
-    exports of those goods to the targets from that year (a prohibitive tariff); feoc is applied in run()."""
+    exports of those goods to the targets from that year (a prohibitive tariff); feoc is applied in run(). known_to: a
+    year whose tariffs and credits are taken to continue (nothing later is foreseen); not with china_controls."""
     from . import policy as P
     lp = later_policy or {}
     tf = P.tariffs(years, s232=lp.get("s232", False))
     cr_hist = P.credits(years, "IRA")              # 2023-24: the IRA's 45X (PL 119-21 changed nothing then)
     cr = P.credits(years, lp.get("law", "PL 119-21"))
+    if lp.get("known_to") is not None:             # what a decision-maker in that year knows: its policy, continuing
+        kt = lp["known_to"]
+        if kt not in years or lp.get("china_controls"):
+            raise ValueError(f"known_to: {kt!r} must be one of the model's years, and without china_controls")
+        tf = {k: {y: by[min(y, kt)] for y in by} for k, by in tf.items()}
+        cr = {k: {y: by[min(y, kt)] for y in by} for k, by in cr.items()}
     on_t = later_policy is not None and lp.get("tariffs", True)
     on_c = later_policy is not None and lp.get("credits", True)
     bkw["tariffs"] = {k: {y: (v if (y in B.YEARS or on_t) else 0.0) for y, v in by.items()} for k, by in tf.items()}
@@ -1073,10 +1080,15 @@ def _solve(net, params, bkw, env=None, holds=None, fix=None, threads=None, slack
         h["newc"][n, y].lb = h["newc"][n, y].ub = v
     m.Params.Method = 1                            # dual simplex: barrier stalls on the open capacities (1e9) beside
     m.setObjective(obj, GRB.MINIMIZE); m.optimize()   # retirement tails (1e-12); simplex solves it in seconds
+    if m.Status == GRB.INFEASIBLE and holds:       # a false one: the holds were just met by another solve. At the tight
+        for name, value in (("Presolve", 0), ("NumericFocus", 3)):     # tolerance a 2019-2020 start hit it (Gurobi's
+            m.setParam(name, value); m.reset(); m.optimize()           # own IIS call then finds the model feasible)
+            if m.Status == GRB.OPTIMAL:
+                break
     return m, h, hc
 
 
-def calibrate(inputs, knobs=None, env=None):
+def calibrate(inputs, knobs=None, env=None, fit=True):
     """The curves' offsets for the observed years (positive mathematical programming on the curves, as the Texas model
     calibrates its markets' offsets): each group's output in each region and observed year is held at or below its
     observed share of the model's total, the totals iterated until they settle; the hold's dual is the offset, added
@@ -1084,6 +1096,8 @@ def calibrate(inputs, knobs=None, env=None):
     demand curves (each good's price in each region in 2024) and what each region bought of the base materials.
     The duals are read with HOLD_SLACK of room, so the offsets don't depend on the solver's path; its solves run on
     CAL_THREADS threads.
+    fit=False: no offsets at all. The reference prices and purchases are those of the network at its sourced costs, and
+    the curves are anchored at the observed shares of what it makes (backcast_start.py's headline run).
     Returns dict(offset, target, price, buy, iterations)."""
     from gurobipy import GRB
     net, params, bkw, _, info = network(inputs, years=B.YEARS, knobs=knobs)
@@ -1102,6 +1116,11 @@ def calibrate(inputs, knobs=None, env=None):
     if m.Status != GRB.OPTIMAL:
         raise RuntimeError(f"horizon.calibrate: the unheld solve ended with status {m.Status}")
     tot = totals(h)
+    if not fit:
+        return _reference(inputs, knobs, env, nodes, obs, dict(
+            offset={}, iterations=0, rounds=0, miss=None, price={}, buy={},
+            target={key: obs[key] / otot[key[0], key[2]] * tot[key[0], key[2]] if otot[key[0], key[2]] else 0.0
+                    for key in obs}))
     for it in range(1, 21):
         target = {key: obs[key] / otot[key[0], key[2]] * tot[key[0], key[2]] if otot[key[0], key[2]] else 0.0
                   for key in obs}
@@ -1139,8 +1158,17 @@ def calibrate(inputs, knobs=None, env=None):
         for key, c in hc.items():
             offset[key] = offset.get(key, 0.0) + max(0.0, -c.Pi) / h["weight"](key[2])
     cal["rounds"], cal["miss"] = rounds, miss
+    return _reference(inputs, knobs, env, nodes, obs, cal)
+
+
+def _reference(inputs, knobs, env, nodes, obs, cal):
+    """calibrate()'s last step: solve the observed years with cal's curves, unheld, and add to cal the reference prices,
+    what each region bought of the base materials, and each region's output."""
+    from gurobipy import GRB
     net, params, bkw, _, _ = network(inputs, years=B.YEARS, knobs=knobs, cal=cal)
     m, h, _ = _solve(net, params, bkw, env, threads=CAL_THREADS)        # the calibrated observed years, unheld: prices and purchases
+    if m.Status != GRB.OPTIMAL:
+        raise RuntimeError(f"horizon.calibrate: the reference solve ended with status {m.Status}")
     y0 = max(B.YEARS)
     others = {g for (g, _, _) in inputs["other"]}
     for (g, r, y), c in h["bal_all"].items():
@@ -1352,10 +1380,12 @@ def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, kno
 
 
 def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=None, knobs=None, policy=None,
-        foresight=None, **build_kw):
+        foresight=None, until=None, **build_kw):
     """Solve the horizon and summarise. scenario: "cost" or "onshore"; demand: "STEPS" or "CPS"; policy: policy()
     options, or None for none. foresight: None (perfect, every year at once) or a number of years: myopic, solving
-    from each year with that many years in view and fixing what was built before it. cal: calibrate()'s result
+    from each year with that many years in view and fixing what was built before it. until: a myopic run's last year
+    to solve from (None: the horizon's last). policy may also be a function of the year a myopic run solves from,
+    giving that year's options (what was known then). cal: calibrate()'s result
     (computed if not given). build_kw: more of build()'s options (extra_demand, limits, cap_max, tariffs, import_cap,
     reserve, crma), passed on. Returns dict(status, obj, cost, value, prod and cap {(stage, key, region, year): units},
     built {(stage, key, region, year online): units}, served {(good, region, year): units}, short, floors' duals)."""
@@ -1364,14 +1394,16 @@ def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=
         raise ValueError(f"scenario: 'cost' or 'onshore', got {scenario!r}")
     inputs = inputs or load(demand)
     cal = cal or calibrate(inputs, knobs, env)
-    steps = [None] if foresight is None else [y for y in YEARS if y > max(B.YEARS)]
+    if foresight is None and (until is not None or callable(policy)):
+        raise ValueError("until, and a policy that depends on the year, need foresight (a myopic run)")
+    steps = [None] if foresight is None else [y for y in YEARS if max(B.YEARS) < y <= (until or max(YEARS))]
     fixed = {}
     for t in steps:
         years = YEARS if t is None else [y for y in YEARS if y <= min(max(YEARS), t + foresight - 1)]
         import gurobipy as gp
         m = gp.Model(env=env); m.Params.OutputFlag = 0
-        obj, h, bi = build(m, scenario, inputs=inputs, cal=cal, years=years, floor=floor, knobs=knobs, policy=policy,
-                           **build_kw)
+        obj, h, bi = build(m, scenario, inputs=inputs, cal=cal, years=years, floor=floor, knobs=knobs,
+                           policy=policy(t) if callable(policy) else policy, **build_kw)
         net, bkw, need, report, fl = bi["net"], bi["bkw"], bi["need"], bi["audit"], bi["floors"]
         for (n, y), v in fixed.items():
             if (n, y) in h["newc"]:

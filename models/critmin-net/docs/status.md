@@ -1,7 +1,7 @@
 # critmin-net: where it stands
 
-A running summary, updated as work lands. Last updated **2026-12-29**: the horizon's calibration no longer
-depends on the solver or the machine, and the European results are rerun with it.
+A running summary, updated as work lands. Last updated **2026-12-30**: the battery horizon was tested from a 2020 start
+against 2025, and with nothing fitted it only ties a fair simple guess.
 The details live in each network's own doc and in `CHANGELOG.md`; this page says where things are and what is next.
 
 critmin-net is built on Erick C. Jones Jr.'s formulation, from an early six-stage lithium prototype by Sara Alavi.
@@ -34,7 +34,7 @@ DOI; main now holds the unreleased 0.19.0. It has:
 Each model's inputs are frozen, one row per number with its source (`src/critmin_net/data/SOURCES.md`), and
 checked by a second reader (`verification_*.csv`). Observed 2023-2024 outcomes are checks, never inputs.
 
-Docs: `battery-horizon.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
+Docs: `battery-horizon.md`, `backcast-2020.md`, `eu-split.md`, `ree.md`, `grid-scope.md`, `networks-outline.md`.
 
 ## First European results (2026-12-29, PRELIMINARY)
 
@@ -72,6 +72,10 @@ cathode plants and the calibration fix of the same day.
   region makes in one year does not, nor does where precursor is made if 2024's offsets are kept (`battery-horizon.md`,
   "What not to quote"). The 192-run scenario set is rerun too: policy still decides where cells and
   anode are made, but explains only 64% of the spread for refined lithium and 44% for cobalt.
+- **Batteries, does it predict?** Started in 2020 with nothing fitted, the model's 2025 regional shares miss by 7.3 points on
+  average. Assuming nothing changed since 2020 misses by 8.2, or 7.1 if cells are taken from 2020's plants, so the model
+  only ties. With offsets fitted to 2019-2020 it misses by 5.7 to 6.6. It puts too much refined lithium in China and
+  too little nickel in Indonesia. Use it to compare scenarios, not to forecast (`backcast-2020.md`).
 - **Release:** 0.19.0 (grid, REE, tool #6, battery leftovers) is on main but not released or archived.
 
 ## New models, in the agreed order

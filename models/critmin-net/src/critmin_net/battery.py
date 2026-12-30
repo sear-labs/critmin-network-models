@@ -317,7 +317,7 @@ def network(inputs, losses=None, life=None, repurpose=None, collect=None, base=N
 
     def b(y):                                    # the observed year a later year takes its costs and capacity from
         return y if y in YEARS else max(YEARS)
-    net["base"] = {('base', x): {"price": {y: v[b(y)] for y in Y}} for x, v in base_prices(C).items()}
+    net["base"] = {('base', x): {"price": {y: v[b(y)] for y in Y}} for x, v in (inputs.get("base_prices") or base_prices(C)).items()}
     net["base"].update({('base', x): s for x, s in (base or {}).items()})
     chems = list(I)
     gwh = {(c, y): sum(v for (u, c2, _, y2), v in D.items() if (c2, y2) == (c, y)) for c in chems for y in Y}
