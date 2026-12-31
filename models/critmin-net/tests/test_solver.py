@@ -488,14 +488,16 @@ def test_horizon_export_is_what_cem_impacts_reads(horizon, tmp_path):
 
 def test_horizon_yards_cost_to_hold(horizon):
     """KNOBS yard_cost (0.15.0): holding retired packs and black mass costs Argonne's 150 USD per tonne a year, so
-    yards buffer rather than hoard. With it, little is left in them by 2040; free, thousands of GWh pile up."""
+    yards buffer rather than hoard. With it, little is left in them; free, thousands of GWh pile up. Read the year
+    before the last: in the last one a pack left in a yard costs one year's fee and nothing after."""
     H, B, inp, cal, res = horizon
     held = lambda r, y: sum(v for k, v in r["detail"]["stock"].items() if k[3] == y)
     assert H.KNOBS["yard_cost"]['eol'] == pytest.approx(0.150 * 8.70)
     free = H.run("cost", inputs=inp, cal=cal, knobs={"yard_cost": None})
-    assert held(res["cost"], 2040) < 0.2 * held(free, 2040)
-    assert sum(v for (q, y), v in res["cost"]["recycled"].items() if y == 2040) > \
-        sum(v for (q, y), v in free["recycled"].items() if y == 2040)
+    last = H.YEARS[-2]
+    assert held(res["cost"], last) < 0.2 * held(free, last)
+    assert sum(v for (q, y), v in res["cost"]["recycled"].items() if y == last) > \
+        sum(v for (q, y), v in free["recycled"].items() if y == last)
 
 
 def _cells(r, y, regions=None):
@@ -520,6 +522,17 @@ def test_horizon_myopic_floors_do_not_shrink_the_market(horizon):
     assert r["status"] == 2 and r["short"] == {}
     assert _cells(r, 2040) >= 0.9 * _cells(res["onshore"], 2040)
     assert res["onshore"]["floor_short"] == {}         # with perfect foresight every floor is met in full
+
+
+def test_costs_to_an_earlier_year_count_what_a_run_ending_then_would(horizon):
+    """run(cost_to=): the costs of a run solved past 2040 but counted to it. Counted to its own last year they are the
+    run's costs; counted to an earlier one they leave the later years out, a plant's later payments with them."""
+    H, B, inp, cal, res = horizon
+    r = H.run("cost", inputs=inp, cal=cal, cost_to=H.YEARS[-1])
+    assert r["to"]["cost"] == pytest.approx(r["cost"], rel=1e-9)
+    assert r["to"]["resource_cost"] == pytest.approx(r["resource_cost"], rel=1e-9)
+    early = H.run("cost", inputs=inp, cal=cal, cost_to=2035)["to"]
+    assert 0 < early["cost"] < r["cost"]
 
 
 def test_battery_numbers_unchanged(battery_default, horizon):

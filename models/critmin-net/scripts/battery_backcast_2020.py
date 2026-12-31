@@ -126,8 +126,10 @@ def main():
     a.add_argument("--data", required=True)
     a.add_argument("--runs", nargs="*", default=list(RUNS), choices=list(RUNS))
     a.add_argument("--until", type=int, default=END, help="stop earlier, to check that it solves without seeing 2025")
+    a.add_argument("--end", type=int, default=2040, help="last year a new plant's payments are counted to")
     a.add_argument("--out", help="default: <data>/results")
     a = a.parse_args()
+    H.YEARS[:] = range(H.YEARS[0], a.end + 1)
     out = Path(a.out or Path(a.data) / "results")
     out.mkdir(parents=True, exist_ok=True)
     for name in a.runs:

@@ -5,7 +5,22 @@ version and says why here.
 
 ## Unreleased (0.19.0)
 
-The two battery leftovers named after 0.18.0, Europe as an opt-in region, and one deliberate baseline move.
+The two battery leftovers named after 0.18.0, Europe as an opt-in region, and two deliberate baseline moves.
+
+- **A new plant's payments are discounted from the years they fall in**, and the horizon baseline moves again, on purpose:
+  `horizon_cost_steps_objective` goes from -5,333,689.52 to -5,420,996.66 (1.6%), checked on the desktop only so far.
+  - **What was wrong:** a plant is paid for in yearly annuities, one per year served. Their sum was weighted at the decision year, so later
+    payments were not discounted. A plant decided in 2025 was charged 1.41 times its price over a horizon to 2040 (0.80 is right).
+  - **The fix:** `battery.annuities()`, used for every new plant, mine, expansion and recycling plant in the battery network, 25 payments
+    at most. The one-period baseline does not move. `ree.py` has the same formula and is not changed here.
+  - **Effect,** with no offsets fitted: current US law costs 2.7% of the chain's resource cost, not 0.4%, and the US makes 15% of the
+    world's cells in 2030, not 6%. China's share of cells by policy holds (91% without onshoring floors, 75% with them). Policy explains 26% of the
+    spread for refined lithium, not 63%; foresight explains 57%.
+  - Default exports change too, so cem-impacts' copies are out of date. The European results and paper 2's runs are not redone.
+- **The horizon can run past the last year reported:** `--end` on the battery scripts, and `run(cost_to=)`, which counts costs to an
+  earlier year (`costs_to()`: a plant's capital for the years it serves by then). In a last year, packs left in a yard cost one
+  year's fee and nothing after, so recycling fell in 2040. docs/battery-horizon.md and docs/backcast-2020.md are rerun to 2050
+  and reported to 2040. The default stays 2040.
 
 - **The horizon's calibration no longer depends on the solver's path**, and the horizon baseline moves, on purpose:
   `horizon_cost_steps_objective` goes from -5,358,617.70 (0.18.0) to -5,333,689.52 (0.47%).
@@ -23,7 +38,7 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
     329967).
   - The solves also run on one Gurobi thread (`horizon.CAL_THREADS = 1`, 2026-12-22). The one-period baseline does not
     move.
-  - docs/battery-horizon.md's 13 cases and its figures are rerun with it, and a new section says what not to quote. Its
+  - (Numbers in this bullet are superseded by the rerun above.) docs/battery-horizon.md's 13 cases and its figures are rerun with it, and a new section says what not to quote. Its
     192-run scenario set is rerun too: policy now explains less of where lithium (70% to 64% of the spread) and cobalt
     (60% to 44%) are refined; cells, anode and lithium mining hold.
   - scripts/hpc/battery_scenarios.slurm runs that set as a cluster job. Not yet run there.
@@ -33,7 +48,7 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
 - **A policy's cost counts the demand it prices out, and not our penalty.** It was the change in resource cost alone, which falls
   when dearer batteries cut demand (current law without offsets came out below zero) and held the 100 USD per unit penalty on
   missed onshoring floors (13.9% of the cost in the five-year runs). `battery_scenarios.costs()` separates them and the summary
-  writes `policy_cost_pct`: law with floors is about 7% with a five-year view, not 11%. docs/battery-horizon.md's costs and its cost
+  writes `policy_cost_pct`: law with floors was about 7% with a five-year view, not 11% (9.3% after the plant charge's fix). docs/battery-horizon.md's costs and its cost
   figure use it.
 - **The horizon can start in earlier years** (`backcast_start.use()`), to test it further ahead than one year; the default start and
   its results are unchanged. New options: `calibrate(fit=False)` (no offsets), `run(until=)`, a policy that depends on the
@@ -88,7 +103,7 @@ The two battery leftovers named after 0.18.0, Europe as an opt-in region, and on
 - **The DRC's cobalt from its copper** (`horizon.KNOBS["co_from_cu"]`, off): its cobalt mining, mines and expansions
   together, at most its 2024 output (USGS, 220 kt) times an index of its copper output (`True`: held at 2024).
   Finding: it does not bind with copper held, with or without the export quota: the horizon asks the DRC for at most
-  183 kt (2030) without the quota and 96.6 kt with it. A solver test checks both the unchanged plan and a binding
+  190 kt (2031) without the quota and 96.6 kt with it. A solver test checks both the unchanged plan and a binding
   case (copper at 60% from 2026). No DRC copper path is frozen; the index is the user's.
 
 - **Texas retirement forecast (tool #6, v0.1), `critmin_net.retire`.** When ERCOT's generators and storage reach

@@ -137,6 +137,8 @@ the base case; by 2035 it is back to the base case's. NdPr moves much less (58 i
 
 ## Known gaps
 
+- **New plants are charged too much:** their yearly payments are not discounted from the years they fall in. The battery horizon had the
+  same error until 2026-12-31 (`battery.annuities()`); here it is not fixed yet, and its effect is not measured.
 - **The project list is partial.** Projects without a TREO basis for their capacity are left out, projects run at
   full capacity from their first year, and reserves are not limited.
 - **Stocks are held with perfect foresight.** In the base case NdPr stocks build to about 30 kt (about three months'

@@ -160,7 +160,7 @@ retires 100 to 200 times more.
 shares. After that, capacity is built where it is cheapest: at sourced operating and capital costs, and after each
 region's own lead time (`LEAD`: US and allied plants take longer than China's). `run("onshore")` adds floors on the
 US's and allies' share of their own demand at every processing and manufacturing stage.
-`scripts/battery_horizon.py` runs every case: no policy or current policy, each with and without onshoring
+`scripts/battery_horizon.py` runs every case (`--end 2050` solves past the last year reported, as the published results do): no policy or current policy, each with and without onshoring
 floors; China's export controls; and sensitivities (myopic, today's offsets kept, new mines at their region's own
 cost).
 
