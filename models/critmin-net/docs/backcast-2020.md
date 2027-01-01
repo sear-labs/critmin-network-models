@@ -45,7 +45,30 @@ The headline decides. The others say why, and none replaces it whatever they sco
   model moved the right way; and the miss when the model's *change* from its own 2020 is added to the observed 2020 share
   (a run with nothing fitted can start in the wrong place and still move the right way).
 
-## Result (2026-12-30, first run)
+## Rerun (2026-12-31): the result to quote
+A new plant's yearly payments were not discounted from the years they fall in (`battery-horizon.md`, "Building and lead times"). This was
+found while checking policy costs, not from this score. With that corrected and a plant's payments counted to 2050:
+
+| | All 31 | Largest | Mining (17) | Refining (10) | Cells (3) | Without cells (28) | Moves over 5 points it got the right way |
+|---|---|---|---|---|---|---|---|
+| Nothing changed since 2020 | 8.2 | 23.9 | 6.5 | 8.8 | 15.9 | 7.4 | |
+| Trend of 2018-2020 | 9.0 | 27.8 | 9.3 | 5.7 | 18.5 | 7.9 | |
+| **Headline: nothing fitted** | **6.7** | 23.3 | 5.8 | 9.2 | 3.9 | 7.0 | 13 of 18 |
+| Paper's method: fitted, fading | 6.2 | 17.0 | 5.0 | 9.1 | 4.4 | 6.4 | 15 of 18 |
+| Fitted, dropped after 2020 | 6.8 | 27.0 | 6.1 | 9.1 | 4.4 | 7.1 | 15 of 18 |
+| Fitted, kept | 5.6 | 16.8 | 4.5 | 8.7 | 3.1 | 5.9 | 15 of 18 |
+| Short view (3 years) | 6.1 | 19.8 | 6.1 | 8.1 | 1.6 | 6.6 | 13 of 18 |
+| Present costs | 6.2 | 16.8 | 4.9 | 9.3 | 3.8 | 6.5 | 13 of 18 |
+
+**The reading is the same.** By the rules the headline beats both benchmarks. Against the stricter one (7.1, with 2020's plant shares for
+cells) it still ties, and without cells it ties with no change (7.0 against 7.4). Two of the three fitted runs beat the stricter benchmark,
+by 0.9 (fading) and 1.5 points (kept).
+- **What it gets wrong:** China's refined lithium (90% against 74%), lithium mining (rest of the world 68% against 44%, China 5% against
+  21%), and nickel's move to Indonesia (refining 54% against 60%, mining 70% against 81%).
+- **Demand served in 2025:** the headline 93%, the short view 72% (so its score is still not usable). With demand a tenth as responsive
+  to price the headline serves 99% and misses by 7.0.
+
+## First result (2026-12-30), before the plant charge was corrected
 Mean miss in points against observed 2025, 31 shares; the "without cells" column was added after the result.
 The one anode share is in the average but not shown on its own, because its 2020 value comes from a paid report.
 
@@ -79,4 +102,5 @@ against 60%, mining 62% against 81%), and Australia's lithium share.
 - One start and one end year; 31 shares that are not independent.
 
 ## Changes to the rules after the first result
-None. The "without cells" column and the plant-share benchmark are checks added afterwards, labelled as such.
+The horizon over which a plant's capital is charged is 2050, not 2040, and its payments are discounted from the years they fall in
+(2026-12-31, all runs redone; both results are above). No other change. The "without cells" column and the plant-share benchmark are checks added afterwards, labelled as such.

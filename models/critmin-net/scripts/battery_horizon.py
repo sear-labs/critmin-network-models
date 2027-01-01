@@ -10,8 +10,10 @@ greenfield studies' (the sensitivity lithium's regional split turns on). Needs a
 --offsets none runs the cases with no offsets fitted to 2023-2024 (horizon.calibrate(fit=False)), beside two with them
 (fading and kept), and writes to results/battery_horizon_nooffsets/.
 
+--end 2050 solves past the last year reported (battery_scenarios.py says why) and writes to a folder ending in _2050.
+
     PYTHONPATH=src python scripts/battery_horizon.py
-    PYTHONPATH=src python scripts/battery_horizon.py --offsets none
+    PYTHONPATH=src python scripts/battery_horizon.py --offsets none --end 2050
 """
 import argparse
 from pathlib import Path
@@ -22,7 +24,7 @@ from critmin_net import export as E
 from critmin_net import horizon as H
 from critmin_net.battery import COST_NOTE
 
-from battery_scenarios import costs
+from battery_scenarios import LAST, costs, reported, set_end
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "battery_horizon"
 KEEP = {"wedge_carry": {2024: 1.0, 2025: 1.0}}    # today's unexplained costs (the calibration's offsets) kept
@@ -43,8 +45,11 @@ SHOW = [('mine', 'Li'), ('refine', 'Li'), ('refine', 'Ni'), ('anode', 'anode'), 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offsets", choices=["fading", "none"], default="fading")
-    none = ap.parse_args().offsets == "none"
-    out = OUT.with_name("battery_horizon_nooffsets") if none else OUT
+    ap.add_argument("--end", type=int, default=LAST, help=f"last year solved (reported to {LAST})")
+    a = ap.parse_args()
+    none = a.offsets == "none"
+    set_end(a.end)
+    out = OUT.with_name(OUT.name + ("_nooffsets" if none else "") + ("" if a.end == LAST else f"_{a.end}"))
     out.mkdir(parents=True, exist_ok=True)
     prod, built, served, summary = [], [], [], []
     for demand in ("STEPS", "CPS"):
@@ -53,12 +58,16 @@ def main():
         for name, sc, pol, fs, kn, fit in (CASES_NONE if none else [c + (True,) for c in CASES]):
             if (fs or kn or (none and fit)) and demand != "STEPS":
                 continue
-            r = H.run(sc, inputs=inp, cal=cals[fit], policy=pol, foresight=fs, knobs=kn)
+            r = H.run(sc, inputs=inp, cal=cals[fit], policy=pol, foresight=fs, knobs=kn,
+                      cost_to=None if a.end == LAST else LAST)
             assert r["status"] == 2, (demand, name, r["status"])
+            unmet = sum(r["short"].values())
+            r = reported(r)
             slug = f"{demand}_{name}".replace(" + ", "_").replace(", ", "_").replace(" ", "-")
             E.write(r, out / "export" / slug, scenario=f"{demand}, {name}",
                     meta=dict(demand=demand, case=name, scenario_kind=sc, policy=pol is not None, foresight=fs,
-                              knobs=sorted(kn) if kn else [], preliminary=False, cost_note=COST_NOTE))
+                              knobs=sorted(kn) if kn else [], preliminary=False, cost_note=COST_NOTE,
+                              **({} if a.end == LAST else dict(solved_to=a.end))))
             tag = dict(demand=demand, case=name)
             for (s, k, rg, y), v in r["prod"].items():
                 prod.append(dict(tag, stage=s, key=k, region=rg, year=y, output=v, capacity=r["cap"][s, k, rg, y]))
@@ -67,7 +76,7 @@ def main():
             for (g, rg, y), v in r["served"].items():
                 served.append(dict(tag, good=f"{g[0]}:{g[1]}", region=rg, year=y, served=v))
             summary.append(dict(tag, **costs(r, kn), tariffs_paid=r["tariffs_paid"],
-                                credits=r["credits"], unmet=sum(r["short"].values()),
+                                credits=r["credits"], unmet=unmet,
                                 recycled_2040=sum(v for (q, y), v in r["recycled"].items() if y == 2040)))
     P = pd.DataFrame(prod)
     P.to_csv(out / "production.csv", index=False)

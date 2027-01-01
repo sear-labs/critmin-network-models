@@ -114,6 +114,9 @@ trace that. The CRMA recycling benchmark is the nearest thing in the model.
 
 ## First results (2026-12-29, PRELIMINARY)
 
+**These are from before the plant charge was fixed (2026-12-31, docs/battery-horizon.md): new plants were charged too much. Rerun before
+quoting any cost here.**
+
 Cluster job 329967, at 4ebec5f; its solver tests passed first. Each benchmark runs alone from 2030, then all
 four together. Added cost is against the base case: the worldwide total to 2040, discounted at 8%, in 2024 USD.
 Price change is EUR's LFP cell price against the base case.

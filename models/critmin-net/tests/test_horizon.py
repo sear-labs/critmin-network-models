@@ -163,3 +163,13 @@ def test_pyromet_route_is_a_pooled_refinery(steps):
     retiring = 1.0 - H.KNOBS["retire"]['refine'] * (2025 - 2024)    # existing refining retires, as hydromet+ does
     assert params["init_cap"][first][2025] * H._pool_coef(net, first) == pytest.approx(7000.0 / 3.7 / 1000.0 * retiring)
     assert not [p for p in H.network(steps, knobs={"pyro": False})[0]["processes"] if p[1].startswith('pyro_')]
+
+
+def test_a_plants_payments_are_discounted_from_the_years_they_are_paid():
+    """A plant that serves its whole life pays back its price, no more, whatever the horizon's end."""
+    full = H.CRF * B.annuities(2100, 2025, 0, H.RATE, H.LIFE_YEARS)
+    assert full == pytest.approx(1.08, abs=1e-9)          # first payment at once: one year's interest more than the price
+    assert H.CRF * B.annuities(2100, 2025, 1, H.RATE, H.LIFE_YEARS) == pytest.approx(1.0)
+    assert B.annuities(2100, 2025, 1, H.RATE) == B.annuities(2050, 2025, 1, H.RATE)          # 25 years at most
+    assert B.annuities(2040, 2025, 1) == 15                                                  # undiscounted: counted
+    assert B.annuities(2040, 2039, 4, H.RATE) == 0                                           # never serves

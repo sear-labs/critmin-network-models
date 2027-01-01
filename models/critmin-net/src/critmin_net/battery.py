@@ -276,7 +276,8 @@ def sets(intensity, lc=None, chem_choice=False, co_per_ni=None):
 
 
 def network(inputs, losses=None, life=None, repurpose=None, collect=None, base=None, quad=None, years=None,
-            capex=None, lead=None, crf=None, chem_choice=False, co_per_ni=None, charge_to=None):
+            capex=None, lead=None, crf=None, chem_choice=False, co_per_ni=None, charge_to=None,
+            capex_rate=None):
     """(net, params, build options, need) for build() from the inputs (load() makes them).
 
     inputs: intensity {chem: {mineral: kg/kWh}}; demand {(use, chem, region, year): GWh}; history {(use, chem,
@@ -294,6 +295,8 @@ def network(inputs, losses=None, life=None, repurpose=None, collect=None, base=N
       amount (build()'s lumpy False), at capex x crf for each year the plant serves within the years, after `lead`
       ({stage: years or {region: years}}, build()'s). Capacity in YEARS stays as observed; a plant decided in 2023
       with a two-year lead serves from 2025 (what came online in 2025 was decided before it).
+    capex_rate: the rate that discounts a plant's yearly payments to its decision year (annuities()): the run's
+      params["discount"]. None, for an undiscounted run, counts them.
     chem_choice, co_per_ni: sets()'s (the mix of chemistries a choice; cobalt a co-product of nickel mining).
     need is {(mineral, year): kt}, demand x intensity over every end use, before losses.
     """
@@ -375,7 +378,7 @@ def network(inputs, losses=None, life=None, repurpose=None, collect=None, base=N
                 for r in REGIONS:
                     L = _lead(lead, s, r)
                     for y in Y:
-                        vc[p[1:] + (r, y)] = capex[capex_key(p), r] * crf * max(0, end - (y + L) + 1)
+                        vc[p[1:] + (r, y)] = capex[capex_key(p), r] * crf * annuities(end, y, L, capex_rate)
         cost[s] = (pc, vc, {k: 0.0 for k in pc})
     demand = {}
     for (u, c, r, y), v in D.items():
@@ -415,6 +418,13 @@ def capex_key(p):
     if s in ('anode', 'cath', 'cell'):
         return s
     return None
+
+
+def annuities(end, y, lead, rate=None, life=25):
+    """How many yearly capital payments a plant decided in year y makes to `end`: one for each year it serves (from
+    y + lead, for `life` years at most), each discounted at `rate` to y, whose weight the objective then applies."""
+    last = min(end, y + lead + life - 1)
+    return sum((1.0 + (rate or 0.0)) ** -(t - y) for t in range(y + lead, last + 1))
 
 
 def _lead(lead, s, r):                           # build()'s rule: a stage's years, or its region's; 5 where not given

@@ -144,10 +144,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offsets", choices=["fading", "none"], default="fading")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--end", type=int, default=2040, help="battery_horizon.py's --end")
     a = ap.parse_args()
-    if a.offsets == "none" and a.out is None:
-        ap.error("--offsets none needs --out: docs/figures/ holds the fading-offset figures")
-    RES = RES.with_name("battery_horizon_nooffsets") if a.offsets == "none" else RES
+    if (a.offsets == "none" or a.end != 2040) and a.out is None:
+        ap.error("--offsets none and --end need --out: docs/figures/ holds the default cases' figures")
+    RES = RES.with_name(RES.name + ("_nooffsets" if a.offsets == "none" else "") + ("" if a.end == 2040 else f"_{a.end}"))
     OUT = a.out or OUT
     OUT.mkdir(parents=True, exist_ok=True)
     P = pd.read_csv(RES / "production.csv")

@@ -39,7 +39,8 @@ Demand (load()), GWh of lithium-ion cells placed, by end use, chemistry and regi
   GEVO 2024, as battery.LOSSES).
 
 Building (CAPEX, LEAD): CAPEX is per unit of yearly capacity, annualised at CRF (8% over 25 years, IEA's convention for
-clean-technology plants, T89) for each year a plant serves to 2040, and discounted as every cost is. Shredding and the
+clean-technology plants, T89): one payment for each year a plant serves to the last year solved, discounted from the
+year it is paid (battery.annuities()). Shredding and the
 end uses have open capacity; hydromet has HYDROMET_CAP and HYDROMET_CAPEX. Lead times differ by region (Jones,
 2026-11-23: US and allied long, China short, the rest of the world shorter still for mines).
 
@@ -705,7 +706,7 @@ def _groups(net):
     return g
 
 
-def _extend(net, params, years, pyro=True):
+def _extend(net, params, years, pyro=True, rate=RATE):
     """0.13.0: add to the battery network (i) an expansion process beside each region's mines ("mine", "expand", m):
     brownfield capacity, at the region's own operating cost plus royalty, EXPANSION's capital cost and lead, up to a
     share of 2024's capacity, drawing on the same reserves; (ii) pyrometallurgy ("mine", "pyro_<chem>", "Ni"): black
@@ -737,7 +738,7 @@ def _extend(net, params, years, pyro=True):
             if ex:
                 L = int(ex["lead"])
                 for y in Y:
-                    vc[q[1:] + (r, y)] = ex["capex"] * CRF * max(0, max(YEARS) - (y + L) + 1)
+                    vc[q[1:] + (r, y)] = ex["capex"] * CRF * B.annuities(max(YEARS), y, L, rate, LIFE_YEARS)
         lead[q] = {r: int((EXPANSION.get((m, r)) or EXPANSION.get((m, None)) or {"lead": 5})["lead"]) for r in B.REGIONS}
     res = net.get("reserves", {})
     for (s, m, r), spec in list(res.items()):
@@ -759,7 +760,8 @@ def _extend(net, params, years, pyro=True):
             for r in B.REGIONS:
                 for y in Y:
                     rpc[q[1:] + (r, y)] = PYRO["opex"][r] / k
-                    rvc[q[1:] + (r, y)] = PYRO["capex"][r] / k * CRF * max(0, max(YEARS) - (y + plead[r]) + 1)
+                    rvc[q[1:] + (r, y)] = (PYRO["capex"][r] / k * CRF
+                                           * B.annuities(max(YEARS), y, plead[r], rate, LIFE_YEARS))
                     rfc[q[1:] + (r, y)] = 0.0
                 cap = PYRO["capacity"].get(r, 0.0) if first else 0.0   # pooled: on the first route only
                 ic[q + (r,)] = {y: cap * k for y in Y}
@@ -822,9 +824,9 @@ def network(inputs, years=None, knobs=None, cal=None, policy=None):
     # whether or not the window sees the years it serves (0.15.1; charged only to the window's end, a plant built in
     # its last year cost one year's annuity, and the US built half the world's cells for 45X's last year)
     net, params, bkw, need = B.network(inputs, years=Y, capex=cx, lead=LEAD, crf=CRF, chem_choice=True,
-                                       charge_to=max(YEARS),
+                                       charge_to=max(YEARS), capex_rate=k["discount"],
                                        co_per_ni=_co_per_ni(inputs))
-    _extend(net, params, Y, pyro=k["pyro"])
+    _extend(net, params, Y, pyro=k["pyro"], rate=k["discount"])
     groups = _groups(net)
     obs = _observed(net, params, bkw, groups)
     later = [y for y in Y if y not in B.YEARS]
@@ -898,7 +900,7 @@ def network(inputs, years=None, knobs=None, cal=None, policy=None):
             for r in B.REGIONS:
                 for y in Y:
                     vc[p[1:] + (r, y)] = (HYDROMET_CAPEX[r] / _pool_coef(net, p + (r,)) * CRF
-                                          * max(0, max(YEARS) - (y + LEAD['refine'][r]) + 1)
+                                          * B.annuities(max(YEARS), y, LEAD['refine'][r], k["discount"], LIFE_YEARS)
                                           * _index(paths.get(('capex', 'hydromet')), y))
     # cobalt: mined where it is a co-product of nickel; primary cobalt mines only in the DRC (and built anywhere)
     for p in net["processes"]:
@@ -1379,14 +1381,52 @@ def build(m, scenario="cost", inputs=None, cal=None, years=None, floor=None, kno
     return obj + fpen + cpen, h, dict(net=net, params=params, bkw=bkw, need=need, audit=report, floors=fl, crma=cr)
 
 
+def _lead_of(net, n):
+    """Years from decision to output of node n: its process's own lead (expansions), else its stage's."""
+    lp = net["lead"].get(n[:-1])
+    if lp is None:
+        return B._lead(net["lead"], n[0], n[-1])
+    return lp.get(n[-1], 5) if isinstance(lp, dict) else int(lp)
+
+
+def costs_to(last, obj, h, net, bkw, rate):
+    """The objective's value counted to the year `last` only: each variable's own year, and a plant's capital for the
+    years it serves up to `last` instead of the horizon's end (rate: the run's discount, for battery.annuities()).
+    Raises if a cost in the objective cannot be given a year, so none is dropped unseen."""
+    end = max(YEARS)
+    part = {}                                      # variable index -> the share of its cost that counts
+    def put(v, y, f=1.0):
+        if hasattr(v, "index"):
+            part[v.index] = f if y <= last else 0.0
+    for (n, y), v in h["newc"].items():
+        on = y + _lead_of(net, n)                  # first year of output
+        paid = [B.annuities(e, y, on - y, rate, LIFE_YEARS) for e in (last, end)]
+        put(v, y, paid[0] / paid[1] if on <= end else 0.0)
+    for name in ("prod", "inv", "short", "stock", "served", "floor_short", "broken", "buy"):
+        for k_, v in (h.get(name) or {}).items():
+            put(v, k_[2] if name == "served" else k_[-1])      # served: (good, region, year, block)
+    for by in h["flow"].values():
+        for k_, v in by.items():
+            put(v, k_[-1])
+    for (t, _), v in h["curve_x"].items():
+        put(v, bkw["cost_curve"][t][1])
+    total = obj.getConstant()
+    for i in range(obj.size()):
+        c, v = obj.getCoeff(i), obj.getVar(i)
+        if c:
+            total += c * v.X * part[v.index]
+    return total
+
+
 def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=None, knobs=None, policy=None,
-        foresight=None, until=None, **build_kw):
+        foresight=None, until=None, cost_to=None, **build_kw):
     """Solve the horizon and summarise. scenario: "cost" or "onshore"; demand: "STEPS" or "CPS"; policy: policy()
     options, or None for none. foresight: None (perfect, every year at once) or a number of years: myopic, solving
     from each year with that many years in view and fixing what was built before it. until: a myopic run's last year
     to solve from (None: the horizon's last). policy may also be a function of the year a myopic run solves from,
     giving that year's options (what was known then). cal: calibrate()'s result
-    (computed if not given). build_kw: more of build()'s options (extra_demand, limits, cap_max, tariffs, import_cap,
+    (computed if not given). cost_to: a year before the horizon's last; the result then also has "to", its costs counted
+    to that year only (costs_to()). build_kw: more of build()'s options (extra_demand, limits, cap_max, tariffs, import_cap,
     reserve, crma), passed on. Returns dict(status, obj, cost, value, prod and cap {(stage, key, region, year): units},
     built {(stage, key, region, year online): units}, served {(good, region, year): units}, short, floors' duals)."""
     from gurobipy import GRB
@@ -1441,8 +1481,7 @@ def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=
         g = B._group(n) or ((pl, 'bm') if pl in ('hydromet', 'pyro') else None)
         if n[0] == 'mine' and len(n) == 4:         # ('expand', mineral) or ('pyro_<chem>', 'Ni')
             g = (n[1], n[2])
-        lp = net["lead"].get(n[:-1])               # a process's own lead (expansions), else its stage's
-        L = (lp.get(n[-1], 5) if isinstance(lp, dict) else int(lp)) if lp is not None else B._lead(net["lead"], n[0], n[-1])
+        L = _lead_of(net, n)
         if g and v.X > 1e-6 and max(B.YEARS) < y + L <= max(YEARS):
             key = g + (n[-1], y + L)
             out["built"][key] = out["built"].get(key, 0.0) + v.X * (_pool_coef(net, n) if g[0] in ('hydromet', 'pyro')
@@ -1478,6 +1517,19 @@ def run(scenario="cost", demand="STEPS", env=None, inputs=None, cal=None, floor=
     out["credits"] = sum(c * h["prod"][n, y].X * w(y) for (n, y), c in net.get("credit", {}).items()
                          if (n, y) in h["prod"])
     out["resource_cost"] = out["cost"] - paid + out["credits"]
+    if cost_to is not None:
+        value = sum(v.X * bkw["demand_curve"][g, r, y][kk][1] * w(y) for (g, r, y, kk), v in h["served"].items()
+                    if y <= cost_to)
+        paid = sum(tf[tk].get(y, 0.0) * h["value"](s_, a[-3], y) * w(y) * h["flow"][s_][kk, y].X
+                   for s_ in net["stages"] for kk, a in enumerate(h["trade"][s_])
+                   for tk in [(s_, a[-3], a[-2], a[-1]) if (s_, a[-3], a[-2], a[-1]) in tf else (s_, a[-2], a[-1])]
+                   if tk in tf for y in h["Y"] if y <= cost_to and tf[tk].get(y, 0.0))
+        cred = sum(c * h["prod"][n, y].X * w(y) for (n, y), c in net.get("credit", {}).items()
+                   if (n, y) in h["prod"] and y <= cost_to)
+        cost = costs_to(cost_to, obj, h, net, bkw, {**KNOBS, **(knobs or {})}["discount"]) + value
+        out["to"] = dict(year=cost_to, cost=cost, value=value, tariffs_paid=paid, credits=cred,
+                         resource_cost=cost - paid + cred,
+                         floor_short={k_: v for k_, v in out["floor_short"].items() if k_[-1] <= cost_to})
     out["recycled"], out["pyro"] = {}, {}           # {(region, year): GWh-equivalents of black mass}, by route
     for (n, y), v in h["prod"].items():
         pl = _pool_of(n[:-1])

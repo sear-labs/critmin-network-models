@@ -8,7 +8,7 @@ are; IEA's Global EV Outlook 2026 for cells; IEA's Global Critical Minerals Outl
 anode, whose cathode and anode shares are China's alone and given as text: "98", "two-thirds (~67)", ">90", read as
 the number, a lower bound for ">"). Nickel-based cathode compares with high- and low-nickel NMC together.
 
-    PYTHONPATH=src python scripts/battery_backcast.py [--offsets none]
+    PYTHONPATH=src python scripts/battery_backcast.py [--offsets none] [--end 2050]
 """
 import argparse
 from pathlib import Path
@@ -52,7 +52,10 @@ RUNS = {"fading": (True, None), "dropped": (True, {2024: 1.0, 2025: 0.0}), "kept
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offsets", choices=list(RUNS), default="fading")
-    offsets = ap.parse_args().offsets
+    ap.add_argument("--end", type=int, default=2040, help="last year solved")
+    a = ap.parse_args()
+    offsets = a.offsets
+    H.YEARS[:] = range(H.YEARS[0], a.end + 1)
     fit, carry = RUNS[offsets]
     OUT.mkdir(parents=True, exist_ok=True)
     inp = H.load("STEPS")

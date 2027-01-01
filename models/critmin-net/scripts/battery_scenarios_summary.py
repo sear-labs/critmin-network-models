@@ -15,12 +15,14 @@ first full run showed (share floors met by shrinking the market; plants built fo
 abandoned).
 
     PYTHONPATH=src python scripts/battery_scenarios_summary.py
+    PYTHONPATH=src python scripts/battery_scenarios_summary.py --end 2050     # the set solved to 2050
 """
+import argparse
 from pathlib import Path
 
 import pandas as pd
 
-OUT = Path(__file__).resolve().parents[1] / "results" / "battery_scenarios"
+RESULTS = Path(__file__).resolve().parents[1] / "results"
 AXES = ["demand", "policy", "newmines", "foresight", "persistence", "costpath"]
 # headline: (stage, key, regions summed, year)
 HEADLINES = {
@@ -41,6 +43,10 @@ EXCLUDE = []
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--end", type=int, default=2040, help="battery_scenarios.py's --end")
+    end = ap.parse_args().end
+    OUT = RESULTS / ("battery_scenarios" if end == 2040 else f"battery_scenarios_{end}")
     S = pd.read_csv(OUT / "summary.csv")
     drop = pd.Series(False, index=S.index)
     for e in EXCLUDE:
